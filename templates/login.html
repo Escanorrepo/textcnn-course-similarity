@@ -1,0 +1,805 @@
+<!--
+================================================================================
+ 页面名称：login.html
+ 功能描述：登录页面：用户名/密码登录、记住密码、服务协议勾选、忘记密码/注册入口
+================================================================================
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统登录 - 文本相似度检测系统</title>
+    <link href="/static/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+        }
+
+        body {
+            height: 100vh;
+            background: radial-gradient(circle at 16% 20%, rgba(17,17,17,0.07), transparent 48%),
+                        radial-gradient(circle at 86% 84%, rgba(17,17,17,0.05), transparent 44%),
+                        radial-gradient(circle at 50% 0%, rgba(17,17,17,0.03), transparent 55%),
+                        #fafafa;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* 左侧品牌区 */
+        .brand-side {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 60px;
+            position: relative;
+            overflow: hidden;
+            background: #fff;
+            border-right: 1px solid #f0f0f0;
+        }
+
+        .brand-logo-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .brand-logo-row svg {
+            flex-shrink: 0;
+            animation: logoBreath 3s ease-in-out infinite;
+            transform-origin: center;
+        }
+        @keyframes logoBreath {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+
+        .brand-slogan {
+            font-size: 15px;
+            color: #737373;
+            margin-bottom: 50px;
+        }
+
+        /* 极简插画 */
+        .illustration {
+            width: 340px;
+            height: 240px;
+            position: relative;
+            margin-bottom: 40px;
+        }
+        .illu-card {
+            position: absolute;
+            background: #fff;
+            border: 1.5px solid #e5e5e5;
+            border-radius: 12px;
+        }
+        .illu-card.main {
+            width: 200px;
+            height: 150px;
+            top: 45px;
+            left: 70px;
+            padding: 16px;
+        }
+        .illu-card.main .bar {
+            height: 8px;
+            background: #e5e5e5;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .illu-card.main .bar.active { background: #111; }
+        .illu-card.main .bar.short { width: 55%; }
+        .illu-card.main .bar.medium { width: 75%; }
+
+        .illu-card.side1 {
+            width: 56px;
+            height: 56px;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #111;
+            border-color: #111;
+        }
+        .illu-card.side2 {
+            width: 50px;
+            height: 50px;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brand-features {
+            display: flex;
+            gap: 40px;
+        }
+        .feature-item { text-align: center; }
+        .feature-item .icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 8px;
+        }
+        .feature-item .text { font-size: 13px; color: #737373; }
+
+        /* ===== 登录页左侧动态效果 ===== */
+        /* 背景极淡网格微动 */
+        .brand-side::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,0,0,0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,0,0,0.035) 1px, transparent 1px);
+            background-size: 28px 28px;
+            animation: gridMove 22s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        @keyframes gridMove {
+            from { background-position: 0 0; }
+            to { background-position: 28px 28px; }
+        }
+        .brand-side > * { position: relative; z-index: 1; }
+
+        /* 标题渐入 */
+        .brand-logo-row { animation: fadeInUp 0.6s ease both; }
+        .brand-slogan { animation: fadeInUp 0.6s ease 0.2s both; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 插画整体呼吸浮动 */
+        .illustration { animation: floatY 2.5s ease-in-out infinite; }
+        @keyframes floatY {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        /* 文档卡片内扫描线 */
+        .illu-card.main { overflow: hidden; }
+        .scan-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 16px;
+            left: 0;
+            background: linear-gradient(90deg, rgba(17,17,17,0), rgba(17,17,17,0.16), rgba(17,17,17,0));
+            animation: scanMove 1.8s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes scanMove {
+            0% { left: 0; }
+            50% { left: calc(100% - 16px); }
+            100% { left: 0; }
+        }
+
+        /* 功能标签交错入场 */
+        .feature-item { animation: fadeInUp 0.5s ease both; }
+        .feature-item:nth-child(1) { animation-delay: 0.55s; }
+        .feature-item:nth-child(2) { animation-delay: 0.7s; }
+        .feature-item:nth-child(3) { animation-delay: 0.85s; }
+
+        /* 功能标签图标自动浮动（无需鼠标，三个错落波浪） */
+        .feature-item .icon {
+            animation: iconFloat 2.4s ease-in-out infinite;
+            transition: background 0.25s ease, box-shadow 0.25s ease;
+        }
+        .feature-item:nth-child(1) .icon { animation-delay: 0s; }
+        .feature-item:nth-child(2) .icon { animation-delay: 0.3s; }
+        .feature-item:nth-child(3) .icon { animation-delay: 0.6s; }
+        @keyframes iconFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        /* hover 保留变色增强（不影响自动浮动） */
+        .feature-item:hover .icon {
+            background: #111;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+        }
+        .feature-item:hover .icon svg { stroke: #fff; transition: stroke 0.25s ease; }
+        .feature-item:hover .text { color: #111; transition: color 0.25s ease; }
+
+
+        /* 右侧登录区 */
+        .login-side {
+            width: 520px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .login-panel {
+            width: 100%;
+            max-width: 400px;
+            animation: slideUp 0.4s ease;
+            background: #fff;
+            border: 1px solid #f0f0f0;
+            border-radius: 18px;
+            padding: 36px 38px;
+            box-shadow: 0 24px 70px rgba(0,0,0,0.09), 0 2px 8px rgba(0,0,0,0.03);
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* tab切换 */
+        .login-tabs {
+            display: flex;
+            gap: 28px;
+            margin-bottom: 28px;
+            border-bottom: 1px solid #f0f0f0;
+            position: relative;
+        }
+        .login-tab {
+            padding: 0 0 10px;
+            font-size: 15px;
+            font-weight: 500;
+            color: #a3a3a3;
+            cursor: pointer;
+            position: relative;
+            transition: color 0.15s;
+        }
+        .login-tab.active { color: #111; font-weight: 600; }
+        .tab-slider {
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: #111;
+            border-radius: 2px;
+            transition: left 0.28s ease, width 0.28s ease;
+        }
+
+        /* 密码错误抖动 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-9px); }
+            40% { transform: translateX(9px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .login-panel.shake { animation: shake 0.45s ease; }
+        .form-control.err {
+            border-color: #e54d42 !important;
+            box-shadow: 0 0 0 3px rgba(229,77,66,0.08) !important;
+            background: #fffaf9 !important;
+        }
+
+        .login-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #111;
+            margin-bottom: 6px;
+        }
+        .login-subtitle {
+            font-size: 13px;
+            color: #a3a3a3;
+            margin-bottom: 28px;
+        }
+
+        .form-group { margin-bottom: 18px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #404040;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .form-control {
+            height: 44px;
+            border: 1px solid #e5e5e5;
+            border-radius: 10px;
+            font-size: 14px;
+            padding: 0 14px;
+            width: 100%;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+            background: #fafafa;
+            color: #111;
+        }
+        .form-control:focus {
+            border-color: #111;
+            box-shadow: 0 0 0 3px rgba(0,0,0,0.07);
+            outline: none;
+            background: #fff;
+        }
+        .form-control:hover { border-color: #d4d4d4; }
+
+        .inp-wrap, .pw-wrap { position: relative; }
+        .inp-wrap .form-control, .pw-wrap .form-control { padding-left: 38px; }
+        .pw-wrap .form-control { padding-right: 44px; }
+        .inp-icon {
+            position: absolute;
+            left: 13px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #b8b8b8;
+            pointer-events: none;
+            transition: color 0.2s ease;
+        }
+        .inp-wrap:focus-within .inp-icon, .pw-wrap:focus-within .inp-icon { color: #111; }
+        .pw-toggle {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            padding: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            border-radius: 6px;
+            transition: color 0.2s ease, background 0.2s ease;
+        }
+        .pw-toggle:hover { color: #111; background: #f2f2f2; }
+
+        .form-row-inline {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .checkbox-wrap {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: 13px;
+            color: #525252;
+            gap: 6px;
+        }
+        .checkbox-wrap input[type="checkbox"],
+        .agree-wrap input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border: 1.5px solid #d4d4d4;
+            border-radius: 5px;
+            background: #fff;
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+        .checkbox-wrap input[type="checkbox"]:hover,
+        .agree-wrap input[type="checkbox"]:hover { border-color: #111; }
+        .checkbox-wrap input[type="checkbox"]:checked,
+        .agree-wrap input[type="checkbox"]:checked { background: #111; border-color: #111; }
+        .checkbox-wrap input[type="checkbox"]::after,
+        .agree-wrap input[type="checkbox"]::after {
+            content: '';
+            position: absolute;
+            left: 4px;
+            top: 1px;
+            width: 4px;
+            height: 8px;
+            border: solid #fff;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg) scale(0);
+            transition: transform 0.15s ease;
+        }
+        .checkbox-wrap input[type="checkbox"]:checked::after,
+        .agree-wrap input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+        .agree-wrap input[type="checkbox"] { margin-top: 2px; }
+
+        .agree-wrap {
+            display: flex;
+            align-items: flex-start;
+            font-size: 12px;
+            color: #737373;
+            gap: 8px;
+            margin-bottom: 22px;
+            line-height: 1.5;
+        }
+        .agree-wrap a { color: #111; text-decoration: underline; text-underline-offset: 2px; transition: color 0.2s ease, text-decoration-thickness 0.2s ease; }
+        .agree-wrap a:hover { color: #000; text-decoration-thickness: 2px; }
+
+        .login-btn {
+            width: 100%;
+            height: 46px;
+            background: #111;
+            color: #fff;
+            border: 1px solid #111;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            letter-spacing: 2px;
+        }
+        .login-btn:hover:not(:disabled) { background: #333; border-color: #333; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,0.14); }
+        .login-btn:active:not(:disabled) { transform: translateY(0); box-shadow: none; }
+        .login-btn:disabled {
+            background: #e5e5e5;
+            color: #a3a3a3;
+            border-color: #e5e5e5;
+            cursor: not-allowed;
+        }
+
+        .login-links {
+            text-align: center;
+            margin-top: 22px;
+            font-size: 13px;
+            color: #a3a3a3;
+        }
+        .login-links a {
+            color: #111;
+            text-decoration: none;
+            margin: 0 10px;
+            font-weight: 500;
+            display: inline-block;
+            transition: color 0.2s ease, transform 0.2s ease;
+        }
+        .login-links a:hover { text-decoration: underline; transform: translateX(2px); color: #000; }
+
+        .alert {
+            border-radius: 8px;
+            margin-bottom: 16px;
+            text-align: center;
+            font-size: 13px;
+            padding: 10px;
+        }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; animation: fadeIn 0.25s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* 扫码登录 */
+        .qr-wrap { text-align: center; padding: 10px 0 16px; }
+        .qr-box {
+            width: 180px;
+            height: 180px;
+            margin: 0 auto 14px;
+            border: 1.5px solid #e5e5e5;
+            border-radius: 12px;
+            padding: 10px;
+            background: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .qr-box:hover { border-color: #111; }
+        .qr-code {
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(45deg, #111 25%, transparent 25%),
+                linear-gradient(-45deg, #111 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #111 75%),
+                linear-gradient(-45deg, transparent 75%, #111 75%);
+            background-size: 14px 14px;
+            background-position: 0 0, 0 7px, 7px -7px, -7px 0px;
+            background-color: #fff;
+            border-radius: 6px;
+            position: relative;
+        }
+        .qr-code::before, .qr-code::after {
+            content: '';
+            position: absolute;
+            width: 36px;
+            height: 36px;
+            border: 5px solid #111;
+            background: #fff;
+        }
+        .qr-code::before { top: 0; left: 0; border-radius: 3px; }
+        .qr-code::after { top: 0; right: 0; border-radius: 3px; }
+        .qr-corner {
+            position: absolute;
+            width: 36px;
+            height: 36px;
+            border: 5px solid #111;
+            background: #fff;
+            bottom: 0;
+            left: 0;
+            border-radius: 3px;
+        }
+        .qr-center-logo {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 38px;
+            height: 38px;
+            background: #111;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #fff;
+        }
+        .qr-tip { font-size: 13px; color: #737373; }
+        .qr-tip .highlight { color: #111; font-weight: 600; }
+        .qr-scanning {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: #111;
+            animation: scan 2s linear infinite;
+            display: none;
+        }
+        .qr-box.scanning .qr-scanning { display: block; }
+        @keyframes scan { 0% { top: 0; } 100% { top: 100%; } }
+        .qr-success-mask {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.95);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+        }
+        .qr-box.success .qr-success-mask { display: flex; }
+        .qr-success-icon {
+            width: 48px;
+            height: 48px;
+            background: #111;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 8px;
+            animation: popIn 0.3s ease;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            60% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .qr-success-text { font-size: 14px; color: #111; font-weight: 600; }
+
+        @media (max-width: 900px) {
+            .brand-side { display: none; }
+            .login-side { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="brand-side">
+        <div class="brand-logo-row">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            <span style="font-size:24px;font-weight:700;color:#111;letter-spacing:0.5px;">TxtCNN 文本相似度检测系统</span>
+        </div>
+        <div class="brand-slogan">基于深度学习的学术文档相似度检测平台</div>
+
+        <div class="illustration">
+            <div class="illu-card main">
+                <div class="scan-line"></div>
+                <div class="bar active"></div>
+                <div class="bar short"></div>
+                <div class="bar medium"></div>
+                <div class="bar short"></div>
+            </div>
+            <div class="illu-card side1">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="illu-card side2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </div>
+        </div>
+
+        <div class="brand-features">
+            <div class="feature-item">
+                <div class="icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                </div>
+                <div class="text">快速检测</div>
+            </div>
+            <div class="feature-item">
+                <div class="icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                </div>
+                <div class="text">精准比对</div>
+            </div>
+            <div class="feature-item">
+                <div class="icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </div>
+                <div class="text">可视化报告</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="login-side">
+        <div class="login-panel">
+            <div class="login-tabs">
+                <div class="login-tab active" onclick="switchTab('account')">账号登录</div>
+                <div class="login-tab" onclick="switchTab('qr')">扫码登录</div>
+                <div class="tab-slider" id="tabSlider"></div>
+            </div>
+
+            <div class="tab-panel active" id="accountPanel">
+                <div class="login-title">账号登录</div>
+                <div class="login-subtitle">欢迎回来，请登录您的账号</div>
+
+                {% if error %}
+                    <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+
+                <form method="POST" id="loginForm">
+                    {% csrf_token %}
+                    <div class="form-group">
+                        <label>用户名</label>
+                        <div class="inp-wrap">
+                            <input type="text" name="username" id="loginUsername" class="form-control" placeholder="请输入登录账号" required>
+                            <svg class="inp-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>密码</label>
+                        <div class="pw-wrap">
+                            <input type="password" name="password" id="loginPassword" class="form-control" placeholder="请输入登录密码" required>
+                            <svg class="inp-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <button type="button" class="pw-toggle" id="pwToggle" onclick="togglePw()" aria-label="显示/隐藏密码" tabindex="-1">
+                                <svg id="pwEyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                <svg id="pwEyeClosed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-row-inline">
+                        <label class="checkbox-wrap">
+                            <input type="checkbox" name="remember" id="rememberCheck"> 记住密码
+                        </label>
+                    </div>
+
+                    <div class="agree-wrap">
+                        <input type="checkbox" id="agreeCheck" onchange="toggleLoginBtn()">
+                        <span>我已阅读并同意
+                            <a href="/agreement/" target="_blank">《服务协议》</a>
+                            和
+                            <a href="/privacy/" target="_blank">《隐私政策》</a>
+                        </span>
+                    </div>
+
+                    <button type="submit" class="login-btn" id="loginBtn" disabled>登 录</button>
+                </form>
+            </div>
+
+            <div class="tab-panel" id="qrPanel">
+                <div class="login-title">扫码登录</div>
+                <div class="login-subtitle">使用微信/QQ扫描二维码登录</div>
+                <div class="qr-wrap">
+                    <div class="qr-box" id="qrBox" onclick="simulateScan()">
+                        <div class="qr-code">
+                            <div class="qr-corner"></div>
+                            <div class="qr-center-logo">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            </div>
+                        </div>
+                        <div class="qr-scanning"></div>
+                        <div class="qr-success-mask">
+                            <div class="qr-success-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            </div>
+                            <div class="qr-success-text">扫码成功，正在登录...</div>
+                        </div>
+                    </div>
+                    <div class="qr-tip">点击二维码模拟扫码 · 支持 <span class="highlight">微信</span> / <span class="highlight">QQ</span></div>
+                </div>
+            </div>
+
+            <div class="login-links">
+                <a href="/register/">注册账号</a>
+                <span>·</span>
+                <a href="/forgot_password/">忘记密码</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function togglePw() {
+    var input = document.getElementById("loginPassword");
+    var open = document.getElementById("pwEyeOpen");
+    var closed = document.getElementById("pwEyeClosed");
+    if (!input || !open || !closed) return;
+    if (input.type === "password") {
+        input.type = "text";
+        open.style.display = "none";
+        closed.style.display = "block";
+    } else {
+        input.type = "password";
+        open.style.display = "block";
+        closed.style.display = "none";
+    }
+    input.focus();
+}
+function toggleLoginBtn(){
+            document.getElementById("loginBtn").disabled = !document.getElementById("agreeCheck").checked;
+        }
+        function updateTabSlider(){
+            var tab = document.querySelector('.login-tab.active');
+            var slider = document.getElementById('tabSlider');
+            if(tab && slider){
+                slider.style.left = tab.offsetLeft + 'px';
+                slider.style.width = tab.offsetWidth + 'px';
+            }
+        }
+        function switchTab(type){
+            document.querySelectorAll('.login-tab').forEach((t,i) => {
+                t.classList.toggle('active', (type==='account' && i===0) || (type==='qr' && i===1));
+            });
+            document.getElementById('accountPanel').classList.toggle('active', type==='account');
+            document.getElementById('qrPanel').classList.toggle('active', type==='qr');
+            updateTabSlider();
+        }
+        function simulateScan(){
+            var box = document.getElementById('qrBox');
+            if(box.classList.contains('scanning') || box.classList.contains('success')) return;
+            box.classList.add('scanning');
+            setTimeout(function(){
+                box.classList.remove('scanning');
+                alert("扫码登录功能暂未开放（需企业资质申请微信/QQ开放平台），请使用账号密码登录。");
+            }, 1500);
+        }
+        window.onload = function(){
+            updateTabSlider();
+            var savedUser = getCookie("saved_username");
+            var savedPass = getCookie("saved_password");
+            if(savedUser){
+                document.getElementById("loginUsername").value = savedUser;
+                document.getElementById("loginPassword").value = savedPass || "";
+                if(savedPass) document.getElementById("rememberCheck").checked = true;
+            }
+            if(document.querySelector('.alert-danger')){
+                var panel = document.querySelector('.login-panel');
+                var pw = document.getElementById('loginPassword');
+                panel.classList.add('shake');
+                if(pw) pw.classList.add('err');
+                setTimeout(function(){
+                    panel.classList.remove('shake');
+                    if(pw) pw.classList.remove('err');
+                }, 600);
+            }
+        };
+        document.getElementById("loginForm").addEventListener("submit", function(){
+            var remember = document.getElementById("rememberCheck").checked;
+            var username = document.getElementById("loginUsername").value;
+            var password = document.getElementById("loginPassword").value;
+            if(remember){
+                setCookie("saved_username", username, 7);
+                setCookie("saved_password", password, 7);
+            } else {
+                delCookie("saved_username");
+                delCookie("saved_password");
+            }
+        });
+        function setCookie(name, value, days){
+            var d = new Date();
+            d.setTime(d.getTime() + (days*24*60*60*1000));
+            document.cookie = name + "=" + encodeURIComponent(value) + ";expires=" + d.toUTCString() + ";path=/";
+        }
+        function getCookie(name){
+            var n = name + "=";
+            var ca = document.cookie.split(";");
+            for(var i=0; i<ca.length; i++){
+                var c = ca[i].trim();
+                if(c.indexOf(n) == 0) return decodeURIComponent(c.substring(n.length));
+            }
+            return "";
+        }
+        function delCookie(name){
+            document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/";
+        }
+    </script>
+</body>
+</html>

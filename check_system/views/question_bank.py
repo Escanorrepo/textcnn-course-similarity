@@ -1,0 +1,190 @@
+"""
+模块：views/question_bank.py
+功能：题库模块：题库上传 / 手动录入 / 预览 / 编辑 / 删除
+依赖：from .common import *（模型、工具函数、第三方库均由公共层提供）
+"""
+
+from .common import *  # noqa: F401,F403 公共层统一提供依赖
+
+
+# ── 一、题库列表 ────────────────────────────────────────────────────────
+@login_required
+def get_question_bank(request):
+    """获取题库列表API"""
+    if not request.user.is_staff:
+        return JsonResponse({"code": 403, "msg": "题库仅对教师（管理员）开放"})
+    items = _load_question_bank(request.user.id)
+    data = []
+    for item in items:
+        data.append({
+            "id": item.get("id"),
+            "name": item.get("name"),
+            "source": item.get("source", "upload"),  # upload=文件上传, manual=手动录入
+            "char_count": len(item.get("content", "")),
+            "created_at": item.get("created_at", ""),
+        })
+    return JsonResponse({"code": 200, "data": data, "total": len(data)})
+
+
+# ── 二、上传题库文件 ──────────────────────────────────────────────────────
+@csrf_exempt
+@login_required
+def upload_question_bank(request):
+    """上传题库文档API：接收文件，提取文本，加入题库"""
+    if not request.user.is_staff:
+        return JsonResponse({"code": 403, "msg": "题库仅对教师（管理员）开放"})
+    if request.method != "POST":
+        return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
+    file = request.FILES.get("file")
+    if not file:
+        return JsonResponse({"code": 400, "msg": "未选择文件"})
+    ext = os.path.splitext(file.name)[1].lower()
+    if ext not in [".doc", ".docx", ".pdf", ".txt"]:
+        return JsonResponse({"code": 400, "msg": "仅支持doc/docx/pdf/txt格式"})
+    try:
+        os.makedirs(_get_question_bank_dir(request.user.id), exist_ok=True)
+        save_path = os.path.join(_get_question_bank_dir(request.user.id), file.name)
+        with open(save_path, "wb+") as f:
+            for chunk in file.chunks():
+                f.write(chunk)
+        text = extract_file_text(save_path)
+        if not text or len(text.strip()) < 1:
+            os.remove(save_path)
+            return JsonResponse({"code": 400, "msg": "文件内容为空或无法解析"})
+        items = _load_question_bank(request.user.id)
+        new_id = max([it.get("id", 0) for it in items], default=0) + 1
+        items.append({
+            "id": new_id,
+            "name": file.name,
+            "source": "upload",
+            "content": text,
+            "created_at": now_local().strftime("%Y-%m-%d %H:%M:%S"),
+        })
+        _save_question_bank(items, request.user.id)
+        OperationLog.objects.create(user=request.user, action="上传题库", detail=f"上传题库文档：{file.name}（{len(text)}字）")
+        return JsonResponse({"code": 200, "msg": "题库上传成功", "id": new_id, "char_count": len(text)})
+    except Exception as e:
+        return JsonResponse({"code": 500, "msg": f"上传失败：{str(e)}"})
+
+
+# ── 三、手动录入题库 ──────────────────────────────────────────────────────
+@csrf_exempt
+@login_required
+def add_question_bank_text(request):
+    """手动录入题库API：文本框输入题目内容，直接加入题库"""
+    if not request.user.is_staff:
+        return JsonResponse({"code": 403, "msg": "题库仅对教师（管理员）开放"})
+    if request.method != "POST":
+        return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
+    name = request.POST.get("name", "").strip()
+    content = request.POST.get("content", "").strip()
+    if not content:
+        return JsonResponse({"code": 400, "msg": "题库内容不能为空"})
+    if not name:
+        name = f"手动录入_{now_local().strftime('%Y%m%d_%H%M%S')}"
+    items = _load_question_bank(request.user.id)
+    new_id = max([it.get("id", 0) for it in items], default=0) + 1
+    items.append({
+        "id": new_id,
+        "name": name,
+        "source": "manual",
+        "content": content,
+        "created_at": now_local().strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    _save_question_bank(items, request.user.id)
+    OperationLog.objects.create(user=request.user, action="录入题库", detail=f"手动录入题库：{name}（{len(content)}字）")
+    return JsonResponse({"code": 200, "msg": "题库录入成功", "id": new_id, "char_count": len(content)})
+
+
+# ── 四、删除题库 ────────────────────────────────────────────────────────
+@csrf_exempt
+@login_required
+def delete_question_bank(request):
+    """删除题库条目API"""
+    if not request.user.is_staff:
+        return JsonResponse({"code": 403, "msg": "题库仅对教师（管理员）开放"})
+    if request.method != "POST":
+        return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
+    try:
+        data = _load_json_body(request)
+        qid = data.get("id")
+    except Exception:
+        qid = request.POST.get("id")
+    if not qid:
+        return JsonResponse({"code": 400, "msg": "缺少题库ID"})
+    items = _load_question_bank(request.user.id)
+    new_items = [it for it in items if it.get("id") != int(qid)]
+    if len(new_items) == len(items):
+        return JsonResponse({"code": 404, "msg": "题库不存在"})
+    # 如果是文件上传的，同时删除文件
+    for it in items:
+        if it.get("id") == int(qid) and it.get("source") == "upload":
+            qdir = _get_question_bank_dir(request.user.id)
+            fpath = os.path.join(qdir, it.get("name", ""))
+            if not os.path.exists(fpath):
+                fpath = os.path.join(QUESTION_BANK_DIR, it.get("name", ""))
+            if os.path.exists(fpath):
+                try:
+                    os.remove(fpath)
+                except Exception:
+                    pass
+    _save_question_bank(new_items, request.user.id)
+    OperationLog.objects.create(user=request.user, action="删除题库", detail=f"删除题库ID：{qid}")
+    return JsonResponse({"code": 200, "msg": "题库已删除"})
+
+
+# ── 五、编辑题库 ────────────────────────────────────────────────────────
+@csrf_exempt
+@login_required
+def update_question_bank(request):
+    """编辑题库API：修改题库名称和内容"""
+    if not request.user.is_staff:
+        return JsonResponse({"code": 403, "msg": "题库仅对教师（管理员）开放"})
+    if request.method != "POST":
+        return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
+    try:
+        data = _load_json_body(request)
+        qid = data.get("id")
+        name = data.get("name", "").strip()
+        content = data.get("content", "")
+    except Exception:
+        qid = request.POST.get("id")
+        name = request.POST.get("name", "").strip()
+        content = request.POST.get("content", "")
+    if not qid:
+        return JsonResponse({"code": 400, "msg": "缺少题库ID"})
+    if not name:
+        return JsonResponse({"code": 400, "msg": "题库名称不能为空"})
+    items = _load_question_bank(request.user.id)
+    found = False
+    for it in items:
+        if it.get("id") == int(qid):
+            it["name"] = name
+            it["content"] = content
+            it["updated_at"] = now_local().strftime("%Y-%m-%d %H:%M:%S")
+            found = True
+            break
+    if not found:
+        return JsonResponse({"code": 404, "msg": "题库不存在"})
+    _save_question_bank(items, request.user.id)
+    try:
+        OperationLog.objects.create(user=request.user, action="编辑题库", detail=f"编辑题库ID：{qid}，名称：{name}")
+    except Exception:
+        pass
+    return JsonResponse({"code": 200, "msg": "修改成功", "char_count": len(content)})
+
+
+# ── 六、预览题库 ────────────────────────────────────────────────────────
+@login_required
+def preview_question_bank(request):
+    """预览题库内容API"""
+    if not request.user.is_staff:
+        return JsonResponse({"code": 403, "msg": "题库仅对教师（管理员）开放"})
+    qid = request.GET.get("id")
+    if not qid:
+        return JsonResponse({"code": 400, "msg": "缺少题库ID"})
+    items = _load_question_bank(request.user.id)
+    for it in items:
+        if it.get("id") == int(qid):
+            return JsonResponse({"code": 200, "name": it.get("name"), "content": it.get("content", ""), "source": it.get("source")})
+    return JsonResponse({"code": 404, "msg": "题库不存在"})

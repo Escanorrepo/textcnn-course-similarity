@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Django
+db.sqlite3
+*.log
+
+# IDE
+.idea/
+.vscode/
+
+# 大文件（模型权重、词向量、数据集）
+model_save/
+dataset/
+media/
+train/train_logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 本地敏感/临时
+*.tmp
+check_system/migrations/__pycache__/

@@ -1,0 +1,315 @@
+<!--
+================================================================================
+ 页面名称：register.html
+ 功能描述：注册页面：用户名/密码/密保问题注册，服务协议确认
+================================================================================
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户注册 - 文本相似度检测系统</title>
+    <link href="/static/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+        }
+        body {
+            min-height: 100vh;
+            background: #fafafa;
+            display: flex;
+            overflow-x: hidden;
+        }
+        .brand-side {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 50px;
+            position: relative;
+            overflow: hidden;
+            background: #fff;
+            border-right: 1px solid #f0f0f0;
+        }
+        .brand-logo-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .brand-slogan {
+            font-size: 15px;
+            color: #737373;
+            margin-bottom: 40px;
+        }
+        .illustration {
+            width: 300px;
+            height: 220px;
+            position: relative;
+            margin-bottom: 36px;
+        }
+        .illu-card {
+            position: absolute;
+            background: #fff;
+            border: 1.5px solid #e5e5e5;
+            border-radius: 12px;
+        }
+        .illu-card.main {
+            width: 180px;
+            height: 140px;
+            top: 40px;
+            left: 60px;
+            padding: 14px;
+        }
+        .illu-card.main .bar {
+            height: 8px;
+            background: #e5e5e5;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .illu-card.main .bar.active { background: #111; }
+        .illu-card.main .bar.short { width: 55%; }
+        .illu-card.main .bar.medium { width: 75%; }
+        .illu-card.side1 {
+            width: 52px;
+            height: 52px;
+            top: 15px;
+            left: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #111;
+            border-color: #111;
+        }
+        .illu-card.side2 {
+            width: 46px;
+            height: 46px;
+            bottom: 25px;
+            right: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .brand-features {
+            display: flex;
+            gap: 36px;
+        }
+        .feature-item { text-align: center; }
+        .feature-item .icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 8px;
+        }
+        .feature-item .text { font-size: 13px; color: #737373; }
+
+        .form-side {
+            width: 520px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        .form-panel {
+            width: 100%;
+            max-width: 380px;
+            animation: slideUp 0.4s ease;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .form-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #111;
+            margin-bottom: 6px;
+        }
+        .form-subtitle {
+            font-size: 13px;
+            color: #a3a3a3;
+            margin-bottom: 26px;
+        }
+        .form-group { margin-bottom: 16px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 7px;
+            color: #404040;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .form-control {
+            height: 42px;
+            border: 1px solid #e5e5e5;
+            border-radius: 10px;
+            font-size: 14px;
+            padding: 0 14px;
+            width: 100%;
+            transition: all 0.15s;
+            background: #fafafa;
+            color: #111;
+        }
+        .form-control:focus {
+            border-color: #111;
+            box-shadow: 0 0 0 3px rgba(0,0,0,0.06);
+            outline: none;
+            background: #fff;
+        }
+        .submit-btn {
+            width: 100%;
+            height: 46px;
+            background: #111;
+            color: #fff;
+            border: 1px solid #111;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            letter-spacing: 2px;
+            margin-top: 6px;
+        }
+        .submit-btn:hover { background: #333; border-color: #333; }
+        .alert {
+            border-radius: 8px;
+            margin-bottom: 16px;
+            text-align: center;
+            font-size: 13px;
+            padding: 10px;
+        }
+        .form-links {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 13px;
+            color: #a3a3a3;
+        }
+        .form-links a {
+            color: #111;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .form-links a:hover { text-decoration: underline; }
+        #pwdStrength { margin-top: 6px; }
+        #pwdStrength > div:first-child { display: flex; gap: 4px; margin-bottom: 4px; }
+        #pwdStrength > div:first-child > div { flex: 1; height: 4px; background: #e5e5e5; border-radius: 2px; }
+        #pwdText { font-size: 12px; color: #a3a3a3; }
+        @media (max-width: 900px) {
+            .brand-side { display: none; }
+            .form-side { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="brand-side">
+        <div class="brand-logo-row">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            <span style="font-size:22px;font-weight:700;color:#111;">TxtCNN 文本相似度检测系统</span>
+        </div>
+        <div class="brand-slogan">基于深度学习的学术文档相似度检测平台</div>
+        <div class="illustration">
+            <div class="illu-card main">
+                <div class="bar active"></div>
+                <div class="bar short"></div>
+                <div class="bar medium"></div>
+                <div class="bar short"></div>
+            </div>
+            <div class="illu-card side1">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="illu-card side2">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </div>
+        </div>
+        <div class="brand-features">
+            <div class="feature-item">
+                <div class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+                <div class="text">快速检测</div>
+            </div>
+            <div class="feature-item">
+                <div class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div>
+                <div class="text">精准比对</div>
+            </div>
+            <div class="feature-item">
+                <div class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+                <div class="text">可视化报告</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-side">
+        <div class="form-panel">
+            <div class="form-title">用户注册</div>
+            <div class="form-subtitle">创建账号，开始使用文本相似度检测系统</div>
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+            <form method="POST">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" name="username" class="form-control" placeholder="至少3个字符" required>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" name="password" id="regPassword" class="form-control" placeholder="至少6个字符" required oninput="checkPwdStrength(this.value)">
+                    <div id="pwdStrength" style="display:none;">
+                        <div>
+                            <div id="pwdBar1"></div>
+                            <div id="pwdBar2"></div>
+                            <div id="pwdBar3"></div>
+                        </div>
+                        <span id="pwdText"></span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>确认密码</label>
+                    <input type="password" name="confirm" class="form-control" placeholder="再次输入密码" required>
+                </div>
+                <div class="form-group">
+                    <label>密保问题</label>
+                    <input type="text" name="security_question" class="form-control" placeholder="如：我的母校名称？" required>
+                </div>
+                <div class="form-group">
+                    <label>密保答案</label>
+                    <input type="text" name="security_answer" class="form-control" placeholder="找回密码时需验证" required>
+                </div>
+                <button type="submit" class="submit-btn">注 册</button>
+            </form>
+            <div class="form-links">
+                <a href="/login/">已有账号？去登录</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function checkPwdStrength(pwd){
+            let box = document.getElementById("pwdStrength");
+            if(!pwd){ box.style.display = "none"; return; }
+            box.style.display = "block";
+            let score = 0;
+            if(pwd.length >= 6) score++;
+            if(pwd.length >= 10) score++;
+            if(/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+            if(/\d/.test(pwd)) score++;
+            if(/[^A-Za-z0-9]/.test(pwd)) score++;
+            let level = score <= 2 ? 1 : score <= 3 ? 2 : 3;
+            let colors = ["#a3a3a3", "#737373", "#111"];
+            let texts = ["弱", "中", "强"];
+            for(let i=1;i<=3;i++){
+                document.getElementById("pwdBar"+i).style.background = i <= level ? colors[level-1] : "#e5e5e5";
+            }
+            document.getElementById("pwdText").textContent = "密码强度：" + texts[level-1];
+            document.getElementById("pwdText").style.color = colors[level-1];
+        }
+    </script>
+</body>
+</html>

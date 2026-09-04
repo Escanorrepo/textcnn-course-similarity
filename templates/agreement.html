@@ -1,0 +1,80 @@
+<!--
+================================================================================
+ 页面名称：agreement.html
+ 功能描述：服务协议页面：用户注册/登录时需勾选同意
+================================================================================
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>服务协议 - 文本相似度检测系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Microsoft YaHei", Arial, sans-serif; }
+        body { background: #f5f7fa; padding: 40px 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: #fff; padding: 40px; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        h1 { text-align: center; color: #1e5bb8; margin-bottom: 30px; font-size: 24px; }
+        h2 { color: #333; margin: 25px 0 12px; font-size: 17px; border-left: 4px solid #1e5bb8; padding-left: 10px; }
+        p { color: #606266; line-height: 1.8; font-size: 14px; margin-bottom: 10px; }
+        ul { margin: 10px 0 10px 25px; }
+        li { color: #606266; line-height: 1.8; font-size: 14px; margin-bottom: 6px; }
+        .update-time { text-align: center; color: #909399; font-size: 12px; margin-bottom: 25px; }
+        .back-btn { display: block; width: 120px; margin: 30px auto 0; text-align: center; padding: 10px; background: #1e5bb8; color: #fff; text-decoration: none; border-radius: 6px; font-size: 14px; }
+        .back-btn:hover { background: #134a99; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>服务协议</h1>
+        <p class="update-time">最后更新日期：2026年8月19日</p>
+
+        <h2>一、服务说明</h2>
+        <p>欢迎使用基于TxtCNN的课程作业文本相似度检测系统（以下简称"本系统"）。本系统是一个面向学术文档的文本相似度检测平台，旨在帮助用户检测文档之间的重复程度，辅助学术诚信建设。</p>
+        <p>本系统提供的服务包括但不限于：文档上传与管理、文档两两比对、全库批量比对、比对记录管理、查重报告导出、TextCNN模型训练等功能。</p>
+
+        <h2>二、用户账号</h2>
+        <ul>
+            <li>用户注册时需提供真实、准确的用户名和密码，并设置密保问题及答案用于找回密码。</li>
+            <li>用户应妥善保管账号和密码，因用户自身原因导致账号泄露的，由用户自行承担责任。</li>
+            <li>用户不得将账号转借、出租或出售给他人使用。</li>
+            <li>本系统保留对违规账号进行封禁或删除的权利。</li>
+        </ul>
+
+        <h2>三、用户行为规范</h2>
+        <p>用户在使用本系统时，应遵守以下规范：</p>
+        <ul>
+            <li>不得上传含有违法、违规、侵权、色情、暴力等内容的文档。</li>
+            <li>不得利用本系统从事任何侵犯他人知识产权或合法权益的行为。</li>
+            <li>不得对本系统进行反向工程、恶意攻击、数据爬取等行为。</li>
+            <li>不得干扰本系统的正常运行，不得上传恶意文件。</li>
+            <li>上传的文档应为用户本人拥有合法使用权的文档。</li>
+        </ul>
+
+        <h2>四、知识产权</h2>
+        <p>本系统的软件代码、界面设计、算法模型等知识产权归系统开发者所有。用户上传的文档内容知识产权归用户本人所有，本系统不会将用户文档用于任何商业用途或向第三方披露。</p>
+
+        <h2>五、服务变更与终止</h2>
+        <ul>
+            <li>本系统有权根据需要对服务内容进行调整、升级或终止。</li>
+            <li>如遇系统维护、升级等情况，可能会暂停服务，将提前告知用户。</li>
+            <li>用户违反本协议的，本系统有权终止向其提供服务。</li>
+        </ul>
+
+        <h2>六、免责声明</h2>
+        <ul>
+            <li>本系统的查重结果基于TextCNN深度学习算法和词频统计的融合计算，结果仅供参考，不构成任何学术评价或法律依据。</li>
+            <li>因不可抗力（如网络故障、服务器故障等）导致服务中断或数据丢失的，本系统不承担责任。</li>
+            <li>用户因使用本系统产生的任何直接或间接损失，本系统不承担赔偿责任。</li>
+        </ul>
+
+        <h2>七、协议修改</h2>
+        <p>本系统有权根据需要修改本服务协议，修改后的协议将在系统内公布。用户继续使用本系统即视为同意修改后的协议。</p>
+
+        <h2>八、联系方式</h2>
+        <p>如对本协议有任何疑问，可通过系统内反馈渠道联系管理员。</p>
+
+        <a href="/login/" class="back-btn">返回登录</a>
+    </div>
+</body>
+</html>

@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+"""
+模块：text_preprocess.py
+功能：中文文本预处理模块，为TextCNN模型和相似度计算提供标准化输入
+ 处理流程：原始文本 → 清洗（去特殊符号）→ jieba分词 → 停用词过滤 → 词ID转换
+ 主要函数：
+   clean_text(text)          — 文本清洗，去除非中/英/数字字符
+   seg_text(text)            — jieba中文分词
+   filter_stopwords(words)   — 过滤停用词和单字词
+"""
+import jieba
+import re
+import os
+from django.conf import settings
+
+# 停用词表路径（项目根目录下的stopwords.txt）
+STOPWORDS_PATH = os.path.join(settings.BASE_DIR, "stopwords.txt")
+
+# 预加载停用词表（模块导入时一次性加载到内存，避免重复IO）
+_stop_words = set()
+if os.path.exists(STOPWORDS_PATH):
+    with open(STOPWORDS_PATH, "r", encoding="utf-8") as f:
+        for line in f:
+            word = line.strip()
+            if word:
+                _stop_words.add(word)
+
+
+def clean_text(text):
+    """
+    文本清洗：去除特殊符号、冗余字符，只保留中文、英文和数字。
+
+    参数：
+        text (str): 原始文本
+
+    返回：
+        str: 清洗后的文本，非字母数字字符替换为空格，多余空格合并为一个
+
+    用法示例：
+        >>> clean_text("你好，世界！Hello 123。")
+        '你好 世界 Hello 123'
+    """
+    # 只保留中文、英文、数字，其余替换为空格
+    text = re.sub(r"[^\u4e00-\u9fa5a-zA-Z0-9]", " ", text)
+    # 多个连续空格合并为一个
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()
+
+
+def seg_text(text):
+    """
+    jieba中文分词：先清洗文本，再使用jieba进行精确模式分词。
+
+    参数：
+        text (str): 原始文本
+
+    返回：
+        list[str]: 分词结果列表
+
+    用法示例：
+        >>> seg_text("自然语言处理很有趣")
+        ['自然语言', '处理', '很', '有趣']
+    """
+    return jieba.lcut(clean_text(text))
+
+
+def filter_stopwords(words):
+    """
+    过滤停用词和长度≤1的短词，保留有实际语义的词语。
+
+    参数：
+        words (list[str]): 分词结果列表
+
+    返回：
+        list[str]: 过滤后的词语列表
+
+    用法示例：
+        >>> filter_stopwords(['我', '的', '论文', '很', '好'])
+        ['论文']
+    """
+    return [w for w in words if w not in _stop_words and len(w) > 1]
+
+
+

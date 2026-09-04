@@ -1,0 +1,93 @@
+<!--
+================================================================================
+ 页面名称：privacy.html
+ 功能描述：隐私政策页面：用户数据使用说明
+================================================================================
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>隐私政策 - 文本相似度检测系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Microsoft YaHei", Arial, sans-serif; }
+        body { background: #f5f7fa; padding: 40px 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: #fff; padding: 40px; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        h1 { text-align: center; color: #1e5bb8; margin-bottom: 30px; font-size: 24px; }
+        h2 { color: #333; margin: 25px 0 12px; font-size: 17px; border-left: 4px solid #1e5bb8; padding-left: 10px; }
+        p { color: #606266; line-height: 1.8; font-size: 14px; margin-bottom: 10px; }
+        ul { margin: 10px 0 10px 25px; }
+        li { color: #606266; line-height: 1.8; font-size: 14px; margin-bottom: 6px; }
+        .update-time { text-align: center; color: #909399; font-size: 12px; margin-bottom: 25px; }
+        .back-btn { display: block; width: 120px; margin: 30px auto 0; text-align: center; padding: 10px; background: #1e5bb8; color: #fff; text-decoration: none; border-radius: 6px; font-size: 14px; }
+        .back-btn:hover { background: #134a99; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>隐私政策</h1>
+        <p class="update-time">最后更新日期：2026年8月19日</p>
+
+        <h2>一、引言</h2>
+        <p>基于TxtCNN的课程作业文本相似度检测系统（以下简称"本系统"）非常重视用户的隐私保护。本隐私政策将说明我们如何收集、使用、存储和保护您的个人信息。请您在使用本系统前仔细阅读本政策。</p>
+
+        <h2>二、信息收集</h2>
+        <p>本系统在您使用服务过程中可能收集以下信息：</p>
+        <ul>
+            <li><strong>账号信息：</strong>您注册时提供的用户名、密码（加密存储）、密保问题及答案。</li>
+            <li><strong>文档内容：</strong>您上传的文档文件及其提取的文本内容，用于查重计算。</li>
+            <li><strong>比对记录：</strong>您进行的每次查重操作的记录，包括比对文档、相似度结果、检测时间等。</li>
+            <li><strong>系统日志：</strong>登录时间、操作记录等基本日志信息，用于系统安全和故障排查。</li>
+        </ul>
+
+        <h2>三、信息使用</h2>
+        <p>我们收集的信息将用于以下目的：</p>
+        <ul>
+            <li>提供文档查重、比对、报告导出等核心服务功能。</li>
+            <li>用户身份验证和账号安全保护。</li>
+            <li>系统运行维护、故障排查和安全防护。</li>
+            <li>改进系统算法和提升服务质量。</li>
+        </ul>
+        <p>我们不会将您的个人信息和文档内容用于任何商业营销目的，也不会向任何第三方出售或出租您的个人信息。</p>
+
+        <h2>四、信息存储与保护</h2>
+        <ul>
+            <li>用户密码采用Django框架的PBKDF2算法加密存储，不以明文形式保存。</li>
+            <li>上传的文档存储在本地服务器，仅用于查重计算，不会上传至任何外部服务器。</li>
+            <li>比对记录保存在本地数据库中，仅您本人登录后可查看。</li>
+            <li>我们采取合理的技术措施保护您的信息安全，但请注意互联网环境不存在绝对安全。</li>
+        </ul>
+
+        <h2>五、Cookie使用</h2>
+        <p>本系统使用Cookie和Session技术维持您的登录状态。如果您勾选"记住密码"，我们会将您的用户名和密码保存在本地Cookie中（有效期7天），以便下次登录时自动填充。您可以随时清除浏览器Cookie来删除这些信息。</p>
+
+        <h2>六、信息共享与披露</h2>
+        <p>除以下情形外，我们不会向任何第三方共享您的个人信息：</p>
+        <ul>
+            <li>获得您的明确同意。</li>
+            <li>根据法律法规要求或政府主管部门的强制性要求。</li>
+            <li>为维护本系统及用户的合法权益所必需。</li>
+        </ul>
+
+        <h2>七、您的权利</h2>
+        <ul>
+            <li>您有权随时查看、修改您的个人账号信息。</li>
+            <li>您有权随时删除您上传的文档和比对记录。</li>
+            <li>您有权注销您的账号，注销后您的个人信息将被删除或匿名化处理。</li>
+            <li>您有权通过密保问题重置您的登录密码。</li>
+        </ul>
+
+        <h2>八、未成年人保护</h2>
+        <p>本系统主要面向高校学生和科研人员使用。如果您是未满18周岁的未成年人，请在监护人指导下使用本系统。</p>
+
+        <h2>九、政策更新</h2>
+        <p>本隐私政策可能会根据需要进行更新，更新后的政策将在系统内公布。请您定期查阅本政策以了解最新内容。</p>
+
+        <h2>十、联系我们</h2>
+        <p>如对本隐私政策有任何疑问或建议，可通过系统内反馈渠道联系管理员。</p>
+
+        <a href="/login/" class="back-btn">返回登录</a>
+    </div>
+</body>
+</html>
