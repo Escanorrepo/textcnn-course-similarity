@@ -2830,18 +2830,30 @@
         });
     }
 
-    function renderSelectOptions(){
+    // 下拉框"记住上次选择"：切换面板会重新填充 option，浏览器默认回退第一项。
+    // 填充前记录当前 id，填充后若该文档仍在列表中则恢复，避免用户重新选文档。
+    function fillDocSelect(selector, docs, keepId){
         let options = '';
-        docList.forEach(doc => {
+        docs.forEach(doc => {
             options += `<option value="${doc.id}">${escapeHtml(doc.name)}</option>`;
         });
-        $("#selectDoc1").html(options);
-        $("#selectDoc2").html(options);
-        $("#selectBatchDoc").html(options);
+        let target = $(selector);
+        target.html(options);
+        if(keepId && docs.some(d => String(d.id) === String(keepId))){
+            target.val(String(keepId));
+        }
+    }
+
+    function renderSelectOptions(){
+        let id1 = $("#selectDoc1").val(), id2 = $("#selectDoc2").val(), idB = $("#selectBatchDoc").val();
+        fillDocSelect("#selectDoc1", docList, id1);
+        fillDocSelect("#selectDoc2", docList, id2);
+        fillDocSelect("#selectBatchDoc", docList, idB);
     }
 
     // 加载两两比对的文档列表（按文件夹筛选）
     window.loadDetectDocs = function(){
+        let id1 = $("#selectDoc1").val(), id2 = $("#selectDoc2").val();
         let folderId = $("#detectFolder").val();
         let url = "/api/docs/";
         if(folderId){
@@ -2849,18 +2861,15 @@
         }
         $.get(url, function(res){
             if(res.code === 200 && res.data){
-                let options = '';
-                res.data.forEach(doc => {
-                    options += `<option value="${doc.id}">${escapeHtml(doc.name)}</option>`;
-                });
-                $("#selectDoc1").html(options);
-                $("#selectDoc2").html(options);
+                fillDocSelect("#selectDoc1", res.data, id1);
+                fillDocSelect("#selectDoc2", res.data, id2);
             }
         });
     }
 
     // 加载全库比对的文档列表（按文件夹筛选）
     window.loadBatchDocs = function(){
+        let idB = $("#selectBatchDoc").val();
         let folderId = $("#batchFolder").val();
         let url = "/api/docs/";
         if(folderId){
@@ -2868,11 +2877,7 @@
         }
         $.get(url, function(res){
             if(res.code === 200 && res.data){
-                let options = '';
-                res.data.forEach(doc => {
-                    options += `<option value="${doc.id}">${escapeHtml(doc.name)}</option>`;
-                });
-                $("#selectBatchDoc").html(options);
+                fillDocSelect("#selectBatchDoc", res.data, idB);
             }
         });
     }
