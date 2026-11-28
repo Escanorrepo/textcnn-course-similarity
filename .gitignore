@@ -40,3 +40,6 @@ check_system/migrations/__pycache__/
 # 运行期日志与本地密钥（不应进入版本库）
 logs/
 .secret_key
+
+# WorkBuddy 工作记忆目录（AI 会话日志，非系统代码）
+.workbuddy/
