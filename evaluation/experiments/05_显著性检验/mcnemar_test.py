@@ -140,7 +140,7 @@ print("\n[完成] mcnemar_result.json")
 # ══════════════════════════════════════════════════════════════════════════
 def _make_report():
     import sys as _sys, os as _os, json as _json
-    _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
     from reportlab.lib.units import cm
     from _报告工具 import 生成报告, 段落, 标题, 表格, 图表, ST_NOTE
     from matplotlib import pyplot as plt

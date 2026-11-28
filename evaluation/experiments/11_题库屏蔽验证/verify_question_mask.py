@@ -24,7 +24,7 @@ import json
 import io
 
 # ── Django 环境（mask_question_lines 依赖 settings.BASE_DIR） ──────────────
-BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, BASE)
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")
 
