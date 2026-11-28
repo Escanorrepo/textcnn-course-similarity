@@ -31,7 +31,6 @@ def get_question_bank(request):
 
 
 # ── 二、上传题库文件 ──────────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def upload_question_bank(request):
     """上传题库文档API：接收文件，提取文本，加入题库"""
@@ -82,7 +81,6 @@ def upload_question_bank(request):
 
 
 # ── 三、手动录入题库 ──────────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def add_question_bank_text(request):
     """手动录入题库API：文本框输入题目内容，直接加入题库"""
@@ -111,7 +109,6 @@ def add_question_bank_text(request):
 
 
 # ── 四、删除题库 ────────────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def delete_question_bank(request):
     """删除题库条目API"""
@@ -156,7 +153,6 @@ def delete_question_bank(request):
 
 
 # ── 五、编辑题库 ────────────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def update_question_bank(request):
     """编辑题库API：修改题库名称和内容"""

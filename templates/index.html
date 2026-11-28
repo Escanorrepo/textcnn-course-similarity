@@ -2476,7 +2476,7 @@
             if(res.code === 200 && res.data && res.data.length > 0){
                 var html = "";
                 res.data.forEach(function(log){
-                    html += '<tr><td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">' + log.action + '</td><td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#525252;">' + log.detail + '</td><td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#737373;font-size:12px;">' + log.time + '</td></tr>';
+                    html += '<tr><td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">' + log.action + '</td><td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#525252;">' + escapeHtml(log.detail) + '</td><td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#737373;font-size:12px;">' + log.time + '</td></tr>';
                 });
                 $("#operationLogTbody").html(html);
             } else {
@@ -2543,7 +2543,7 @@
                 let wc = doc.word_count ? doc.word_count.toLocaleString() : "0";
                 let fs = doc.file_size ? (doc.file_size < 1024 ? doc.file_size+"B" : doc.file_size < 1048576 ? (doc.file_size/1024).toFixed(1)+"KB" : (doc.file_size/1048576).toFixed(1)+"MB") : "0B";
                 let verHtml = doc.version && doc.version > 1 ? `<span class="doc-version" style="background:#f0f0f0;color:#909399;padding:1px 5px;border-radius:3px;font-size:10px;margin-left:4px;">v${doc.version}</span>` : '';
-                let tagHtml = !canEdit ? '' : (doc.tag ? `<span class="doc-tag" onclick="event.stopPropagation();editTag(${doc.id}, '${doc.tag.replace(/'/g,"\\'")}', event)" style="background:#f0f0f0;color:#111;padding:1px 6px;border-radius:3px;font-size:10px;cursor:pointer;margin-left:6px;">${doc.tag}</span>` : `<span class="doc-tag" onclick="event.stopPropagation();editTag(${doc.id}, '', event)" style="color:#999;font-size:10px;cursor:pointer;margin-left:6px;">+标签</span>`);
+                let tagHtml = !canEdit ? '' : (doc.tag ? `<span class="doc-tag" onclick="event.stopPropagation();editTag(${doc.id}, '${doc.tag.replace(/'/g,"\\'")}', event)" style="background:#f0f0f0;color:#111;padding:1px 6px;border-radius:3px;font-size:10px;cursor:pointer;margin-left:6px;">${escapeHtml(doc.tag)}</span>` : `<span class="doc-tag" onclick="event.stopPropagation();editTag(${doc.id}, '', event)" style="color:#999;font-size:10px;cursor:pointer;margin-left:6px;">+标签</span>`);
                 let quickBtn = `<span class="quick-cmp-btn" onclick="event.stopPropagation();quickCompare(${doc.id}, '${safeName}', event)" style="color:#111;font-size:11px;cursor:pointer;margin-right:6px;display:none;">查重</span>`;
                 let ext = doc.name.split('.').pop().toLowerCase();
                 let fileIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#737373" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`;
@@ -2572,7 +2572,7 @@
                     <div class="doc-item" data-id="${doc.id}" draggable="${canEdit}" style="flex-wrap:wrap;cursor:pointer;" onclick="showDocDetail(${doc.id}, '${safeName}')" onmouseover="this.querySelector('.quick-cmp-btn').style.display='inline'" onmouseout="this.querySelector('.quick-cmp-btn').style.display='none'" ${canEdit?`ondragstart="docDragStart(event, ${doc.id})" ondragover="docDragOver(event)" ondrop="docDrop(event, ${doc.id})" ondragend="docDragEnd(event)"`:''}>
                         ${canEdit ? `<input type="checkbox" class="doc-check" value="${doc.id}" onclick="event.stopPropagation()">` : ''}
                         <span style="margin-right:6px;">${fileIcon}</span>
-                        <span class="doc-name" title="${(doc.name||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;')}">${doc.name}</span>${verHtml}${tagHtml}
+                        <span class="doc-name" title="${(doc.name||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;')}">${escapeHtml(doc.name)}</span>${verHtml}${tagHtml}
                         <span class="doc-actions" style="margin-left:auto;">${quickBtn}${actionHtml}</span>
                         <span class="doc-meta" style="width:100%;font-size:11px;color:#909399;padding-left:22px;margin-top:-4px;">${wc}字 · ${fs} · ${doc.upload_time || ''}${(!doc.is_owner && doc.owner) ? ' · 上传者:'+doc.owner : ''}</span>
                     </div>
@@ -2611,7 +2611,7 @@
                     let publicBadge = f.is_public
                         ? '<span style="font-size:10px;color:#16a34a;background:#dcfce7;padding:0 5px;border-radius:4px;line-height:16px;">公开</span>'
                         : '<span style="font-size:10px;color:#6b7280;background:#f3f4f6;padding:0 5px;border-radius:4px;line-height:16px;">私有</span>';
-                    let ownerBadge = !f.is_owner ? `<span style="font-size:10px;opacity:.6;margin-left:2px;">创建者：${f.owner}</span>` : '';
+                    let ownerBadge = !f.is_owner ? `<span style="font-size:10px;opacity:.6;margin-left:2px;">创建者：${escapeHtml(f.owner)}</span>` : '';
                     let toggleBtn = (f.is_owner && IS_STAFF) ? `<span onclick="event.stopPropagation();toggleFolderPublic(${f.id})" style="cursor:pointer;color:#737373;padding:2px;" title="${f.is_public?'设为私有':'设为公开'}">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${f.is_public?'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>':'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'}</svg>
                                 </span>` : '';
@@ -2619,7 +2619,7 @@
                         <div class="folder-item ${currentFolderId==f.id?'active':''}" onclick="selectFolder(${f.id})" ondragover="folderDragOver(event)" ondrop="folderDrop(event, ${f.id})" ondragleave="folderDragLeave(event)">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                             <span style="flex:1;min-width:0;line-height:1.3;">
-                                <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span>
+                                <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.name)}</span>
                                 <span style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:2px;">${publicBadge}${ownerBadge}</span>
                             </span>
                             <span style="font-size:11px;color:#a3a3a3;">${f.count}</span>
@@ -2641,7 +2641,7 @@
                 // 填充两两比对和全库比对的文件夹选择器
                 let folderOptions = IS_STAFF ? '<option value="">全部文档</option>' : '<option value="">所有公开文档</option>';
                 res.data.forEach(f => {
-                    folderOptions += `<option value="${f.id}">${f.name}</option>`;
+                    folderOptions += `<option value="${f.id}">${escapeHtml(f.name)}</option>`;
                 });
                 $("#detectFolder").html(folderOptions);
                 $("#batchFolder").html(folderOptions);
@@ -2803,7 +2803,7 @@
     function renderSelectOptions(){
         let options = '';
         docList.forEach(doc => {
-            options += `<option value="${doc.id}">${doc.name}</option>`;
+            options += `<option value="${doc.id}">${escapeHtml(doc.name)}</option>`;
         });
         $("#selectDoc1").html(options);
         $("#selectDoc2").html(options);
@@ -2821,7 +2821,7 @@
             if(res.code === 200 && res.data){
                 let options = '';
                 res.data.forEach(doc => {
-                    options += `<option value="${doc.id}">${doc.name}</option>`;
+                    options += `<option value="${doc.id}">${escapeHtml(doc.name)}</option>`;
                 });
                 $("#selectDoc1").html(options);
                 $("#selectDoc2").html(options);
@@ -2840,7 +2840,7 @@
             if(res.code === 200 && res.data){
                 let options = '';
                 res.data.forEach(doc => {
-                    options += `<option value="${doc.id}">${doc.name}</option>`;
+                    options += `<option value="${doc.id}">${escapeHtml(doc.name)}</option>`;
                 });
                 $("#selectBatchDoc").html(options);
             }
@@ -3031,7 +3031,7 @@
             if(res.code === 200 && res.data && res.data.length > 0){
                 let html = '';
                 res.data.forEach(r=>{
-                    html += `<div style="padding:8px 0;border-bottom:1px solid #f5f5f5;font-size:12px;"><div style="display:flex;justify-content:space-between;margin-bottom:2px;"><span style="color:#111;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">${r.doc1}</span><span style="color:#737373;flex-shrink:0;">${(r.similarity*100).toFixed(1)}%</span></div><div style="color:#a3a3a3;font-size:11px;">vs ${r.doc2} · ${r.time || ''}</div></div>`;
+                    html += `<div style="padding:8px 0;border-bottom:1px solid #f5f5f5;font-size:12px;"><div style="display:flex;justify-content:space-between;margin-bottom:2px;"><span style="color:#111;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%;">${escapeHtml(r.doc1)}</span><span style="color:#737373;flex-shrink:0;">${(r.similarity*100).toFixed(1)}%</span></div><div style="color:#a3a3a3;font-size:11px;">vs ${escapeHtml(r.doc2)} · ${r.time || ''}</div></div>`;
                 });
                 $("#overviewRecent").html(html);
             } else {
@@ -3068,7 +3068,7 @@
                 <div style="background:#fafafa;border:1px solid #f0f0f0;border-radius:10px;padding:20px;margin-bottom:20px;text-align:left;">
                     <div style="font-size:14px;font-weight:600;color:#111;margin-bottom:12px;">当前模型详情</div>
                     <div style="display:grid;grid-template-columns:120px 1fr;gap:10px;font-size:13px;line-height:2;">
-                        <span style="color:#737373;">模型名称：</span><span style="color:#111;font-weight:500;">${res.model_name}</span>
+                        <span style="color:#737373;">模型名称：</span><span style="color:#111;font-weight:500;">${escapeHtml(res.model_name)}</span>
                         <span style="color:#737373;">文件大小：</span><span style="color:#111;">${sizeMB} MB</span>
                         <span style="color:#737373;">修改时间：</span><span style="color:#111;">${res.modify_time || '-'}</span>
                         <span style="color:#737373;">模型路径：</span><span style="color:#737373;font-size:12px;word-break:break-all;">${res.model_path}</span>
@@ -3088,7 +3088,7 @@
                         </tr></thead><tbody>`;
                 res.all_models.forEach(m=>{
                     html += `<tr>
-                        <td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#111;">${m.name}</td>
+                        <td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;color:#111;">${escapeHtml(m.name)}</td>
                         <td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#737373;">${(m.size/1024/1024).toFixed(2)} MB</td>
                         <td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#737373;">${m.modify_time}</td>
                         <td style="padding:10px 16px;border-bottom:1px solid #f5f5f5;text-align:center;">${m.is_current?'<span style="color:#16a34a;font-weight:600;">当前使用</span>':'<span style="color:#a3a3a3;">未使用</span>'}</td>
@@ -3534,7 +3534,7 @@
             if(res.code === 200){
                 let options = '<option value="">未分类</option>';
                 res.data.forEach(f => {
-                    options += `<option value="${f.id}">${f.name}</option>`;
+                    options += `<option value="${f.id}">${escapeHtml(f.name)}</option>`;
                 });
                 let modalHtml = `
                     <div class="modal-mask" id="moveFolderModal" style="display:flex;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
@@ -3754,7 +3754,7 @@
             let label = document.getElementById("announcementLabel");
             if(res.code === 200 && res.data && res.data.length > 0){
                 let latest = res.data[0];
-                text.textContent = `【${latest.title}】${latest.content}（${latest.time}）`;   // 单份文字
+                text.textContent = `【${escapeHtml(latest.title)}】${escapeHtml(latest.content)}（${latest.time}）`;   // 单份文字
                 bar.style.display = "block";
                 requestAnimationFrame(function(){
                     let textW = text.offsetWidth;     // 单份文字真实宽度
@@ -3793,8 +3793,8 @@
                     </tr></thead><tbody>`;
                 res.data.forEach(a=>{
                     html += `<tr>
-                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">${a.title}</td>
-                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#525252;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${a.content}</td>
+                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">${escapeHtml(a.title)}</td>
+                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#525252;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(a.content)}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#737373;">${a.time}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;">
                             <button class="btn btn-outline" style="padding:4px 10px;font-size:12px;" onclick="deleteAnnouncement(${a.id})">删除</button>
@@ -3859,9 +3859,9 @@
                     </tr></thead><tbody>`;
                 res.data.forEach(l=>{
                     html += `<tr>
-                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">${l.username}</td>
-                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#525252;font-family:monospace;">${l.ip}</td>
-                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#737373;font-size:12px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${l.user_agent}">${l.user_agent || "-"}</td>
+                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">${escapeHtml(l.username)}</td>
+                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#525252;font-family:monospace;">${escapeHtml(l.ip)}</td>
+                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#737373;font-size:12px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(l.user_agent)}">${escapeHtml(l.user_agent) || "-"}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#737373;">${l.login_time}</td>
                     </tr>`;
                 });
@@ -3892,13 +3892,13 @@
                     let status = u.is_active ? '<span style="color:#16a34a;">正常</span>' : '<span style="color:#dc2626;">禁用</span>';
                     let self = (u.username === me);
                     html += `<tr>
-                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">${u.username}${self?' <span style="color:#a3a3a3;font-weight:400;font-size:12px;">(我)</span>':''}</td>
+                        <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;">${escapeHtml(u.username)}${self?' <span style="color:#a3a3a3;font-weight:400;font-size:12px;">(我)</span>':''}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;">${role}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#525252;">${u.doc_count}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#525252;">${u.record_count}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;">${status}</td>
                         <td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;">
-                            ${self ? '<span style="color:#a3a3a3;font-size:12px;">当前账号</span>' : `<button class="btn btn-outline" style="padding:4px 12px;font-size:12px;margin-right:6px;" onclick="setTeacher('${u.username}')">${u.is_staff?'取消教师':'设为教师'}</button><button class="btn btn-outline" style="padding:4px 12px;font-size:12px;margin-right:6px;" onclick="toggleUserActive('${u.username}')">${u.is_active?'禁用':'启用'}</button><button class="btn btn-outline" style="padding:4px 12px;font-size:12px;color:#dc2626;border-color:#dc2626;" onmouseover="this.style.background='#dc2626';this.style.color='#fff';this.style.borderColor='#dc2626'" onmouseout="this.style.background='#fff';this.style.color='#dc2626';this.style.borderColor='#dc2626'" onclick="deleteUser('${u.username}')">注销</button>`}
+                            ${self ? '<span style="color:#a3a3a3;font-size:12px;">当前账号</span>' : `<button class="btn btn-outline" style="padding:4px 12px;font-size:12px;margin-right:6px;" onclick="setTeacher('${escapeHtml(u.username)}')">${u.is_staff?'取消教师':'设为教师'}</button><button class="btn btn-outline" style="padding:4px 12px;font-size:12px;margin-right:6px;" onclick="toggleUserActive('${escapeHtml(u.username)}')">${u.is_active?'禁用':'启用'}</button><button class="btn btn-outline" style="padding:4px 12px;font-size:12px;color:#dc2626;border-color:#dc2626;" onmouseover="this.style.background='#dc2626';this.style.color='#fff';this.style.borderColor='#dc2626'" onmouseout="this.style.background='#fff';this.style.color='#dc2626';this.style.borderColor='#dc2626'" onclick="deleteUser('${escapeHtml(u.username)}')">注销</button>`}
                         </td>
                     </tr>`;
                 });
@@ -3922,7 +3922,7 @@
         });
     }
     window.deleteUser = function(username){
-        if(!confirm('确定要注销用户「' + username + '」吗？\n该用户的所有文档、比对记录、文件夹将被一并删除，且无法恢复！')) return;
+        if(!confirm('确定要注销用户「' + escapeHtml(username) + '」吗？\n该用户的所有文档、比对记录、文件夹将被一并删除，且无法恢复！')) return;
         $.post("/api/delete_user/", {username: username}, function(res){
             if(res.code === 200){ showToast(res.msg); loadUserMgmt(); }
             else { showToast(res.msg || "操作失败"); }
@@ -4365,10 +4365,10 @@
                     showToast(res.msg || "全库比对失败", true);
                     return;
                 }
-                let html = `<h4>基准文档：${res.base_name}</h4><table><thead><tr><th>文档</th><th>相似度</th><th>抄袭等级</th></thead><tbody>`;
+                let html = `<h4>基准文档：${escapeHtml(res.base_name)}</h4><table><thead><tr><th>文档</th><th>相似度</th><th>抄袭等级</th></thead><tbody>`;
                 res.data.forEach(item=>{
                     let c = item.level=="高度相似"?"#f56c6c":item.level=="轻度相似"?"#e6a23c":"#67c23a";
-                    html += `<tr><td>${item.name}</td><td>${item.similarity}%</td><td style="color:${c}">${item.level}</td>`;
+                    html += `<tr><td>${escapeHtml(item.name)}</td><td>${item.similarity}%</td><td style="color:${c}">${item.level}</td>`;
                 })
                 html += `</tbody></table>`;
                 $("#batchResult").html(html);
@@ -4468,11 +4468,11 @@
                 let simPct = (r.similarity*100).toFixed(2);
                 let barColor = r.similarity >= 0.7 ? "#111" : r.similarity >= 0.4 ? "#555" : r.similarity >= 0.2 ? "#999" : "#ccc";
                 let remarkText = r.remark ? r.remark : '<span style="color:#c0c4cc;">点击添加</span>';
-                let userCell = showUser ? `<td style="color:#909399;font-size:12px;">${r.username||'-'}</td>` : '';
+                let userCell = showUser ? `<td style="color:#909399;font-size:12px;">${escapeHtml(r.username)||'-'}</td>` : '';
                 html += `<tr>
                         <td><input class="record-check" value="${r.id}" type="checkbox" ${selectedRecordIds.has(String(r.id)) ? "checked" : ""}></td>
-                        <td><a href="javascript:;" onclick="showRecordDetail(${r.id})" style="color:#111;text-decoration:underline;">${r.doc1}</a></td>
-                        <td><a href="javascript:;" onclick="showRecordDetail(${r.id})" style="color:#111;text-decoration:underline;">${r.doc2}</a></td>
+                        <td><a href="javascript:;" onclick="showRecordDetail(${r.id})" style="color:#111;text-decoration:underline;">${escapeHtml(r.doc1)}</a></td>
+                        <td><a href="javascript:;" onclick="showRecordDetail(${r.id})" style="color:#111;text-decoration:underline;">${escapeHtml(r.doc2)}</a></td>
                         <td style="min-width:120px;"><div style="display:flex;align-items:center;gap:6px;"><div style="flex:1;height:6px;background:#ebeef5;border-radius:3px;overflow:hidden;"><div style="height:100%;width:${simPct}%;background:${barColor};border-radius:3px;"></div></div><span style="font-size:12px;color:${c};white-space:nowrap;">${simPct}%</span></div></td>
                         <td style="color:${c}">${r.level}</td>
                         <td>${r.time}</td>
@@ -4525,7 +4525,7 @@
     }
     window.deleteRecord = function(id){
         let rec = allRecords.find(r => r.id == id);
-        let name = rec ? `${rec.doc1} vs ${rec.doc2}` : "该比对记录";
+        let name = rec ? `${escapeHtml(rec.doc1)} vs ${escapeHtml(rec.doc2)}` : "该比对记录";
         showConfirm("删除记录", `确定要删除「${name}」的比对记录吗？删除后不可恢复。`, function(){
             $.post("/api/delete_record/", {record_id:id}, r=>{
                 if(r.code==200){
@@ -4561,8 +4561,8 @@
             let html = `
                 <div style="margin-bottom:16px;padding:12px;background:#f5f7fa;border-radius:4px;">
                     <div style="display:flex;gap:24px;flex-wrap:wrap;">
-                        <div><b>文档1：</b>${r.doc1}</div>
-                        <div><b>文档2：</b>${r.doc2}</div>
+                        <div><b>文档1：</b>${escapeHtml(r.doc1)}</div>
+                        <div><b>文档2：</b>${escapeHtml(r.doc2)}</div>
                         <div><b>相似度：</b><span style="color:#f56c6c;font-weight:bold;">${(r.similarity*100).toFixed(2)}%</span></div>
                         <div><b>等级：</b>${r.level}</div>
                         <div><b>时间：</b>${r.time}</div>
@@ -4575,11 +4575,11 @@
                 <h4 style="margin:0 0 8px 0;">原文对照（重复部分标黄）</h4>
                 <div style="display:flex;gap:12px;">
                     <div style="flex:1;min-width:0;">
-                        <div style="font-size:12px;color:#606266;margin-bottom:4px;font-weight:bold;">${r.doc1}</div>
+                        <div style="font-size:12px;color:#606266;margin-bottom:4px;font-weight:bold;">${escapeHtml(r.doc1)}</div>
                         <div class="doc-content doc1" style="padding:12px;background:#fafafa;border-radius:4px;line-height:1.8;max-height:300px;overflow-y:auto;border:1px solid #ebeef5;">${highlightText(r.doc1_content, r.segments, "pos1")}</div>
                     </div>
                     <div style="flex:1;min-width:0;">
-                        <div style="font-size:12px;color:#606266;margin-bottom:4px;font-weight:bold;">${r.doc2}</div>
+                        <div style="font-size:12px;color:#606266;margin-bottom:4px;font-weight:bold;">${escapeHtml(r.doc2)}</div>
                         <div class="doc-content doc2" style="padding:12px;background:#fafafa;border-radius:4px;line-height:1.8;max-height:300px;overflow-y:auto;border:1px solid #ebeef5;">${highlightText(r.doc2_content, r.segments, "pos2")}</div>
                     </div>
                 </div>
@@ -4620,7 +4620,7 @@
             let c = res.level=="高度相似"?"#f56c6c":res.level=="轻度相似"?"#e6a23c":"#67c23a";
             let html = `
                 <div style="margin-bottom:15px;padding:12px;background:#f5f7fa;border-radius:4px;">
-                    <div style="margin-bottom:8px;"><strong>${res.doc1}</strong> vs <strong>${res.doc2}</strong></div>
+                    <div style="margin-bottom:8px;"><strong>${escapeHtml(res.doc1)}</strong> vs <strong>${escapeHtml(res.doc2)}</strong></div>
                     <div style="display:flex;gap:20px;font-size:14px;flex-wrap:wrap;">
                         <span>相似度：<strong style="color:${c};">${(res.similarity*100).toFixed(2)}%</strong></span>
                         <span>等级：<strong style="color:${c};">${res.level}</strong></span>
@@ -4636,9 +4636,9 @@
                 if(res.segments.length>10) html += `<div style="color:#999;font-size:12px;">...共${res.segments.length}处</div>`;
                 html += `</div></div>`;
             }
-            html += `<div style="margin-bottom:10px;"><strong>原文 - ${res.doc1}：</strong></div>
+            html += `<div style="margin-bottom:10px;"><strong>原文 - ${escapeHtml(res.doc1)}：</strong></div>
                 <div style="padding:10px;background:#fafafa;border-radius:4px;line-height:1.8;margin-bottom:15px;">${highlightText(res.doc1_content, res.segments, "pos1")}</div>
-                <div style="margin-bottom:10px;"><strong>原文 - ${res.doc2}：</strong></div>
+                <div style="margin-bottom:10px;"><strong>原文 - ${escapeHtml(res.doc2)}：</strong></div>
                 <div style="padding:10px;background:#fafafa;border-radius:4px;line-height:1.8;">${highlightText(res.doc2_content, res.segments, "pos2")}</div>`;
             $("#detailContent").html(html);
         }).fail(function(){
@@ -4862,7 +4862,7 @@
         let legend = "";
         data.forEach(d=>{
             let pct = total>0 ? ((d.count/total)*100).toFixed(1) : 0;
-            legend += `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${d.color};"></span>${d.name}: ${d.count}条 (${pct}%)</div>`;
+            legend += `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${d.color};"></span>${escapeHtml(d.name)}: ${d.count}条 (${pct}%)</div>`;
         });
         $("#pieLegend").html(legend);
     }
@@ -5125,7 +5125,7 @@
                         let sourceLabel = item.source === "manual" ? '<span style="color:#17a2b8;">手动录入</span>' : '<span style="color:#28a745;">文件上传</span>';
                         html += '<tr>';
                         html += '<td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#737373;">' + item.id + '</td>';
-                        html += '<td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + item.name + '">' + item.name + '</td>';
+                        html += '<td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;color:#111;font-weight:500;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</td>';
                         html += '<td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;">' + sourceLabel + '</td>';
                         html += '<td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#525252;">' + item.char_count + '</td>';
                         html += '<td style="padding:12px 16px;border-bottom:1px solid #f5f5f5;text-align:center;color:#737373;font-size:12px;">' + item.created_at + '</td>';
@@ -5202,7 +5202,7 @@
                 let html = '<div class="modal-mask" id="qbPreviewModal" style="display:flex;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target===this)document.getElementById(\'qbPreviewModal\').remove()">'
                     + '<div style="background:#fff;border-radius:12px;width:560px;max-height:80vh;display:flex;flex-direction:column;">'
                     + '<div style="padding:16px 20px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;">'
-                    + '<span style="font-size:15px;font-weight:600;color:#111;">题库预览 - ' + res.name + '</span>'
+                    + '<span style="font-size:15px;font-weight:600;color:#111;">题库预览 - ' + escapeHtml(res.name) + '</span>'
                     + '<span style="cursor:pointer;color:#909399;font-size:20px;line-height:1;" onclick="document.getElementById(\'qbPreviewModal\').remove()">×</span>'
                     + '</div>'
                     + '<div style="padding:16px 20px;overflow-y:auto;flex:1;font-size:13px;color:#525252;line-height:1.8;">' + content + '</div>'

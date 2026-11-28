@@ -56,7 +56,6 @@ def get_announcements(request):
     return JsonResponse({"code": 200, "data": data})
 
 
-@csrf_exempt
 @login_required
 def create_announcement(request):
     """管理员发布公告"""
@@ -77,7 +76,6 @@ def create_announcement(request):
     return JsonResponse({"code": 200, "msg": "发布成功"})
 
 
-@csrf_exempt
 @login_required
 def delete_announcement(request):
     """管理员删除公告"""
@@ -163,7 +161,6 @@ def admin_users(request):
     return JsonResponse({"code": 200, "data": data})
 
 
-@csrf_exempt
 @login_required
 def toggle_user_active(request):
     """最高权限（admin）禁用/启用用户"""
@@ -186,7 +183,6 @@ def toggle_user_active(request):
     except User.DoesNotExist:
         return JsonResponse({"code": 404, "msg": "用户不存在"})
 
-@csrf_exempt
 @login_required
 def delete_user(request):
     """最高权限（admin）注销（删除）用户账号及其全部关联数据。
@@ -220,7 +216,6 @@ def delete_user(request):
 
 
 
-@csrf_exempt
 @login_required
 def set_teacher(request):
     """最高权限（admin）将某用户设为/取消教师（切换 is_staff）"""
@@ -245,7 +240,6 @@ def set_teacher(request):
         return JsonResponse({"code": 404, "msg": "用户不存在"})
 
 
-@csrf_exempt
 @login_required
 def create_teacher(request):
     """最高权限（admin）直接创建教师账号（is_staff=True，带默认密保占位）"""

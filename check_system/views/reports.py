@@ -309,7 +309,6 @@ def export_word_report(request):
 
 
 # ── 四、批量导出选中记录 PDF ────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def export_selected_pdf(request):
     """批量导出选中记录的PDF查重报告

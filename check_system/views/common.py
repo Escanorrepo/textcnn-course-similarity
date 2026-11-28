@@ -723,7 +723,6 @@ def get_threshold(request):
     })
 
 
-@csrf_exempt
 @login_required
 def set_threshold(request):
     """设置相似度阈值"""
@@ -1171,7 +1170,6 @@ def train_task(epochs=30, lr=0.001, filter_sizes="2,3,4", username=None):
         TRAIN_FINISHED = True
 
 
-@csrf_exempt
 def start_train_api(request):
     """启动模型训练API：异步子进程执行 v3.1 训练脚本（仅管理员）"""
     global TRAIN_FINISHED
@@ -1208,7 +1206,6 @@ def start_train_api(request):
     })
 
 
-@csrf_exempt
 def get_train_log(request):
     """获取训练日志API：优先最近一次页面训练（ui_k*），其次线上 v3.1 基线。
 

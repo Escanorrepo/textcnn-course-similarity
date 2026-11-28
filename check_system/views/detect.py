@@ -57,7 +57,6 @@ if abs(sum(FUSION_WEIGHTS.values()) - 1.0) > 1e-6:
 
 
 # ── 一、相似度比对（两两 / 全库） ──────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def detect_similarity(request):
     """两两比对API：计算两份文档的综合相似度，记录结果，返回重复片段"""
@@ -176,7 +175,6 @@ def detect_similarity(request):
     return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
 
 
-@csrf_exempt
 @login_required
 def batch_compare_all(request):
     """全库比对API：将一份文档与文件夹内所有文档逐一比对
@@ -318,7 +316,6 @@ def get_record_detail(request):
 
 
 # ── 三、记录删除与导出 ─────────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def delete_record(request):
     """删除单条比对记录API"""
@@ -335,7 +332,6 @@ def delete_record(request):
     return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
 
 
-@csrf_exempt
 @login_required
 def export_records(request):
     """导出比对记录CSV文件API（支持按选中记录导出）"""
@@ -424,7 +420,6 @@ def get_stats(request):
 
 
 # ── 五、备注 / 收藏 / 历史 ────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def save_remark(request):
     """保存比对记录备注"""
@@ -460,7 +455,6 @@ def get_record_history(request):
     return JsonResponse({"code": 200, "data": data})
 
 
-@csrf_exempt
 @login_required
 def toggle_favorite(request):
     """切换比对记录收藏状态"""
@@ -477,7 +471,6 @@ def toggle_favorite(request):
 
 
 # ── 六、批量删除记录 ──────────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def batch_delete_records(request):
     """批量删除比对记录API"""

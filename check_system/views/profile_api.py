@@ -8,7 +8,6 @@ from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
 
 # ── 一、账号安全（修改密码 / 密保） ─────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def change_password(request):
     """修改密码"""

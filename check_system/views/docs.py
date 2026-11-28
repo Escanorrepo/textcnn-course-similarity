@@ -12,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 # ── 一、文档上传 ────────────────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def upload_file(request):
     """上传文档API：支持docx/pdf/txt，解析文本后保存到数据库"""
@@ -148,7 +147,6 @@ def get_docs(request):
     return JsonResponse({"code": 200, "data": data})
 
 
-@csrf_exempt
 @login_required
 def preview_doc(request):
     """预览文档内容API：返回文档原始文本"""
@@ -166,7 +164,6 @@ def preview_doc(request):
 
 
 # ── 三、文档删除 / 重命名 / 批量删除 ───────────────────────────────────────────
-@csrf_exempt
 @login_required
 def delete_doc(request):
     """删除文档API：删除数据库记录，并同时删除服务器上的物理文件"""
@@ -185,7 +182,6 @@ def delete_doc(request):
     return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
 
 
-@csrf_exempt
 @login_required
 def rename_doc(request):
     """重命名文档API"""
@@ -220,7 +216,6 @@ def rename_doc(request):
         return JsonResponse({"code": 500, "msg": str(e)})
 
 
-@csrf_exempt
 @login_required
 def batch_delete_docs(request):
     """批量删除文档API"""
@@ -245,7 +240,6 @@ def batch_delete_docs(request):
 
 
 # ── 四、文档标签 / 排序 / 内容编辑 ────────────────────────────────────────────
-@csrf_exempt
 @login_required
 def set_doc_tag(request):
     """设置文档标签"""
@@ -265,7 +259,6 @@ def set_doc_tag(request):
         return JsonResponse({"code": 400, "msg": "doc_id 非法，应为数字"})
 
 
-@csrf_exempt
 @login_required
 def update_doc_order(request):
     """更新文档排序"""
