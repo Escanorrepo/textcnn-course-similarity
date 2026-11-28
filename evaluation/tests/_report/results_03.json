@@ -202,7 +202,7 @@
       "url": "GET /api/docs/",
       "expect": "成功",
       "status": 200,
-      "resp": "{\"code\": 200, \"data\": [{\"id\": 618, \"name\": \"回归正常文档.txt\", \"content\": \"系统回归检查：注入测试后系统应仍正常工作。\", \"word_count\": 21, \"tag\": \"\", \"version\": 1, \"upload_time\": \"2026-11-28 17:34\", \"file_size\": 63, \"folder_id\": 177, \"folder_name\": \"注入测试夹\", \"owner\": \"inj_11281734\", \"is_owner\": true}]}",
+      "resp": "{\"code\": 200, \"data\": [{\"id\": 659, \"name\": \"回归正常文档.txt\", \"content\": \"系统回归检查：注入测试后系统应仍正常工作。\", \"word_count\": 21, \"tag\": \"\", \"version\": 1, \"upload_time\": \"2026-11-28 19:34\", \"file_size\": 63, \"folder_id\": 195, \"folder_name\": \"注入测试夹\", \"owner\": \"inj_11281934\", \"is_owner\": true}]}",
       "detail": "返回=200，data条数=1",
       "passed": true
     }

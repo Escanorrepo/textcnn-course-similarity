@@ -1,5 +1,5 @@
 {
- "time": "2026-11-28 17:35:17",
+ "time": "2026-11-28 19:35:00",
  "cases": [
   {
    "group": "卷积核下拉框",
@@ -41,13 +41,13 @@
    "group": "训练任务",
    "name": "2 轮短训完成",
    "ok": true,
-   "detail": "new_best=0.6723 old_best=0.7751 deployed=False msg=训练完成：dev acc 67.23%，未超过线上 77.51%（textcnn_v31_best.pth），保留原权重"
+   "detail": "new_best=0.6592 old_best=0.7751 deployed=False msg=训练完成：dev acc 65.92%，未超过线上 77.51%（textcnn_v31_best.pth），保留原权重"
   },
   {
    "group": "训练归档",
    "name": "本次训练目录生成",
    "ok": true,
-   "detail": "D:\\TxtCNN\\train\\train_runs\\训练TextCNNv3.1模型_k2_20261128_173716 文件=['模型权重.pth', '训练日志.json', '训练曲线.png', '训练配置.txt']"
+   "detail": "D:\\TxtCNN\\train\\train_runs\\训练TextCNNv3.1模型_k2_20261128_193550 文件=['模型权重.pth', '训练日志.json', '训练曲线.png', '训练配置.txt']"
   },
   {
    "group": "训练归档",
@@ -59,7 +59,7 @@
    "group": "训练上线判定",
    "name": "短训未超过线上时保留原权重",
    "ok": true,
-   "detail": "训练完成：dev acc 67.23%，未超过线上 77.51%（textcnn_v31_best.pth），保留原权重"
+   "detail": "训练完成：dev acc 65.92%，未超过线上 77.51%（textcnn_v31_best.pth），保留原权重"
   },
   {
    "group": "30 天清理",
@@ -71,7 +71,7 @@
    "group": "30 天清理",
    "name": "当前目录保留",
    "ok": true,
-   "detail": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\runs_test_w36nun6k\\保留训练"
+   "detail": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\runs_test_3ekmahgx\\保留训练"
   },
   {
    "group": "权重上线",
@@ -83,7 +83,7 @@
    "group": "权重上线",
    "name": "新权重点指针切换并热加载",
    "ok": true,
-   "detail": "ok=True msg=已上线（textcnn_v31_test_copy.pth） active={'path': 'textcnn_v31_test_copy.pth', 'best_acc': 0.7751, 'tag': 'test_copy', 'vocab_file': 'vocab_v31_kA-F_mse.json', 'time': '2026-11-28 17:38:52'}"
+   "detail": "ok=True msg=已上线（textcnn_v31_test_copy.pth） active={'path': 'textcnn_v31_test_copy.pth', 'best_acc': 0.7751, 'tag': 'test_copy', 'vocab_file': 'vocab_v31_kA-F_mse.json', 'time': '2026-11-28 19:36:37'}"
   },
   {
    "group": "权重回滚",
