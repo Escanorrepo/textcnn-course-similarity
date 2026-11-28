@@ -193,6 +193,10 @@ def rename_doc(request):
         return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
     doc_id = request.POST.get("doc_id")
     new_name = request.POST.get("new_name", "").strip()
+    # 防路径穿越：与 Django 对上传文件名的处理保持一致（只取 basename）。
+    # new_name 来自用户输入，若直接参与 os.path.join + os.rename，
+    # 含 "../" 的名字可把文件写出到 media 目录之外（如覆盖项目根下的配置文件）
+    new_name = os.path.basename(new_name.replace("\\", "/")).strip()
     if not doc_id or not new_name:
         return JsonResponse({"code": 400, "msg": "参数不完整"})
     try:
