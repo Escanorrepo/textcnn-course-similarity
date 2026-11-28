@@ -46,7 +46,7 @@ from ..models import Document, DetectRecord, UserProfile, OperationLog, Folder, 
 from ..doc_parser import extract_file_text
 from ..text_preprocess import seg_text, filter_stopwords, clean_text, seg_text_full
 from ..similarity import (calc_cosine_similarity, calc_tfidf_similarity,
-                          find_common_segments_with_pos, find_common_segments_vectorized)
+                          find_common_segments_vectorized)
 from ..textcnn_model import TextCNN
 from ..textcnn_model_v3 import TextCNNv3
 
@@ -220,13 +220,11 @@ __all__ = [
     "_QB_FILLER",
     "_QB_NUM_PREFIX",
     "_QB_PUNCT",
-    "_build_qb_norm_lines",
     "_get_qb_file",
     "_get_question_bank_dir",
     "_load_json_body",
     "_load_question_bank",
     "_normalize_match_line",
-    "_normalize_qb_text",
     "_qb_line_norm",
     "_qb_norm_list",
     "_qb_norm_list_cached",
@@ -246,7 +244,6 @@ __all__ = [
     "extract_file_text",
     "filter_by_user",
     "filter_stopwords",
-    "find_common_segments_with_pos",
     "find_common_segments_vectorized",
     "get_level_by_threshold",
     "get_model_info",
@@ -281,7 +278,6 @@ __all__ = [
     "start_train_api",
     "subprocess",
     "sys",
-    "text_to_ids",
     "timezone",
     "torch",
     "traceback",
@@ -430,24 +426,6 @@ def load_vocab(path=None):
     if path:
         VOCAB_PATH = path
     return word2id
-
-
-def text_to_ids(text, max_len=32):
-    """文本转 token id。
-    语义分支的分词方式随模型架构切换：
-      · v3 架构：保留单字词与停用词（seg_text_full），与训练侧完全一致；
-      · v2 架构：沿用 filter_stopwords(seg_text(...))，保持旧权重行为不变。"""
-    if word2id is None:
-        load_vocab()
-    if word2id is None:
-        return [0] * max_len
-    words = seg_text_full(text) if SEMANTIC_FULL_CUT else filter_stopwords(seg_text(text))
-    ids = [word2id.get(w, 1) for w in words]
-    if len(ids) > max_len:
-        ids = ids[:max_len]
-    else:
-        ids += [0] * (max_len - len(ids))
-    return ids
 
 
 # ── 四、TextCNN 模型加载与特征推理 ─────────────────────────────────────────────
@@ -807,18 +785,6 @@ def _save_question_bank(items, user_id=None):
         json.dump(items, f, ensure_ascii=False, indent=2)
 
 
-def _normalize_qb_text(text):
-    """标准化题库/文档文本：去编号、去标点、去空格、字符归一化，用于模糊匹配题目"""
-    if not text:
-        return ""
-    t = text.strip()
-    # 去掉行首编号（如 "1." "1、" "1 " "（1）" "一、" 等）
-    t = re.sub(r"^[\(（]?[0-9一二三四五六七八九十]+[\.、\)）]\s*", "", t)
-    # 去掉常见标点和空格
-    t = re.sub(r"[\.。，,、；;：:！!？?\s]", "", t)
-    return t
-
-
 def _qb_line_norm(line):
     """
     归一化"一整行"文本，用于题目行识别：
@@ -886,22 +852,6 @@ def _normalize_match_line(line):
     return t
 
 
-def _build_qb_norm_lines(user_id=None):
-    """构建题库归一化题目行列表：[(归一化文本, 是否头部信息行, 原始行)]；user_id 指定则读该用户题库"""
-    result = []
-    bank = _load_question_bank(user_id)
-    for item in bank:
-        for line in item.get("content", "").split("\n"):
-            line = line.strip()
-            if len(line) < 2:
-                continue
-            is_head = any(kw in line for kw in ["班级", "姓名", "序号", "学号", "专业", "课程"])
-            norm = _normalize_match_line(line)
-            if len(norm) >= 2:
-                result.append((norm, is_head, line))
-    return result
-
-
 # ── 八、题目遮蔽与定位（查重时排除题目） ──────────────────────────────────────────────
 
 
@@ -928,7 +878,6 @@ def mask_question_lines(content, user_id=None):
     if not qb_list:
         return content
 
-    from difflib import SequenceMatcher
     lines = content.splitlines(keepends=True)
     chars = list(content)
     pos = 0
@@ -1131,19 +1080,50 @@ def _write_active_pointer(meta):
 
 # train_task：子进程跑 v3.1 训练脚本（支持 [2]/[2,3]/[2,3,4]），
 # 训练完成后与当前线上权重比 dev acc：更高才写指针上线并热重载，否则保留原权重。
+def _parse_filter_sizes(filter_sizes):
+    """解析卷积核组合为「去重升序」的整数列表（唯一真源）。
+
+    参数：
+        filter_sizes (str): 逗号分隔的卷积核尺寸，如 "2,3,4"
+
+    返回：
+        list[int]: 去重并升序排列的卷积核尺寸，非法输入回退默认 [2,3,4]
+    """
+    try:
+        fs = sorted({int(x) for x in str(filter_sizes).split(",") if str(x).strip()})
+    except (TypeError, ValueError):
+        fs = []
+    return fs or [2, 3, 4]
+
+
+def _build_train_tag(fs):
+    """由卷积核尺寸列表生成训练标签（唯一真源）。
+
+    train_task（决定产出文件名）与 start_train_api（返回给前端）共用本函数，
+    避免两处各自实现导致「接口返回的 tag」与「实际生成的日志/权重名」不一致
+    （原实现一处按字符串排序、一处按整数去重排序，输入含重复项时即会错位）。
+
+    返回：
+        str: 形如 "ui_k2-3-4" 的标签
+    """
+    return "ui_k" + "-".join(str(k) for k in fs)
+
+
 def train_task(epochs=30, lr=0.001, filter_sizes="2,3,4", username=None):
     global TRAIN_FINISHED, TRAIN_RESULT
     result = {"deployed": False, "new_best": None, "old_best": None,
               "model_file": "", "msg": "训练已结束"}
     try:
-        fs = sorted({int(x) for x in str(filter_sizes).split(",") if str(x).strip()})
-        tag = "ui_k" + "-".join(str(k) for k in fs)
+        fs = _parse_filter_sizes(filter_sizes)
+        tag = _build_train_tag(fs)
         cmd = [sys.executable, TRAIN_SCRIPT,
                "--epochs", str(epochs), "--lr", str(lr),
                "--filter", ",".join(str(k) for k in fs),
                "--loss", "mse", "--no-norm", "--tag", tag]
         logger.info("开始训练: %s", " ".join(cmd))
-        subprocess.run(cmd, cwd=BASE_DIR, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+        # creationflags 仅 Windows 平台支持；用 getattr 取值保证跨平台不报错
+        subprocess.run(cmd, cwd=BASE_DIR,
+                       creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
 
         log_path = os.path.join(BASE_DIR, "train", f"train_log_v31_{tag}.json")
         model_path = os.path.join(MODEL_SAVE_DIR, f"textcnn_v31_{tag}.pth")
@@ -1218,18 +1198,18 @@ def start_train_api(request):
     return JsonResponse({
         "code": 200,
         "msg": "模型训练已在后台启动，训练完成后按 dev acc 择优上线",
-        "tag": "ui_k" + "-".join(sorted(str(x) for x in filter_sizes.split(","))),
+        # 与 train_task 共用同一套标签生成逻辑，保证返回的 tag 就是实际产出文件名
+        "tag": _build_train_tag(_parse_filter_sizes(filter_sizes)),
     })
 
 
 @csrf_exempt
 def get_train_log(request):
-    """获取训练日志API：优先最近一次页面训练（ui_k*），其次 v2 实验，最后线上 v3.1 基线。
+    """获取训练日志API：优先最近一次页面训练（ui_k*），其次线上 v3.1 基线。
 
     统一转成 loss/acc/val_loss/val_acc 数组结构，保证前端在任何情况下都能拿到曲线数据。
     """
     empty = {"loss": [], "acc": [], "val_loss": [], "val_acc": []}
-    v2_file = os.path.join(BASE_DIR, "train", "train_log.json")
     v31_file = os.path.join(BASE_DIR, "train", "train_log_v31_best.json")
     try:
         # 最近一次页面训练日志（train_log_v31_ui_k*.json），按修改时间取最新
@@ -1240,8 +1220,11 @@ def get_train_log(request):
                 fp = os.path.join(td, fn)
                 ui_logs.append((os.path.getmtime(fp), fp))
         target = max(ui_logs)[1] if ui_logs else None
+        # 回退到线上基线日志；原实现另有一路回退指向 train/train_log.json，
+        # 但该文件在 v3.1 训练链路下已不再产出（实际文件名为 train_log_2_3_4.json 等），
+        # 该分支恒不命中，故移除，避免误以为还能取到 v2 日志
         if target is None:
-            target = v2_file if os.path.exists(v2_file) else (v31_file if os.path.exists(v31_file) else None)
+            target = v31_file if os.path.exists(v31_file) else None
         if target is None:
             return JsonResponse(empty)
 

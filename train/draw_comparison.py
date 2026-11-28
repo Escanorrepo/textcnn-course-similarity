@@ -4,8 +4,10 @@
 功能：生成不同卷积核尺寸的TextCNN对比实验图（真实训练数据版）
 数据来源：读取 train/train_log_<tag>.json 中真实训练记录的验证准确率
           （train_log_2.json → 卷积核[2]、train_log_2_3.json → [2,3]、
-            train_log.json → [2,3,4]，均为模型训练时自动保存的真实数据）
+            train_log_2_3_4.json → [2,3,4]，均为模型训练时自动保存的真实数据）
          若某配置未训练过（json 不存在），自动跳过该配置，只画已有的。
+说明：本脚本为 v2 时期的对比图工具，已被 experiments/v31_kernel_compare 下的
+      v3.1 对照实验（draw_comparison_v31.py）取代，保留用于复现历史图表。
 输出图表：
    - 左图：各配置的验证准确率随Epoch变化曲线
    - 右图：各配置的最终验证准确率柱状图
@@ -35,7 +37,10 @@ SAVE_PATH = os.path.join(LOG_DIR, "kernel_comparison.png")
 CONFIGS = [
     ("[2]",     "train_log_2.json"),     # 卷积核 [2] 的训练日志
     ("[2,3]",   "train_log_2_3.json"),   # 卷积核 [2,3] 的训练日志
-    ("[2,3,4]", "train_log.json"),       # 默认日志即卷积核 [2,3,4] 的真实数据
+    ("[2,3,4]", "train_log_2_3_4.json"), # 卷积核 [2,3,4] 的训练日志
+    # 说明：此前此处写作 "train_log.json"，该文件在 v3.1 训练链路下并不存在
+    #（实际产物名为 train_log_2_3_4.json），导致 [2,3,4] 一组永远被跳过、
+    # 对比图只画两条线；现已修正为真实文件名。
 ]
 colors = {"[2]": "#409eff", "[2,3]": "#67c23a", "[2,3,4]": "#f56c6c"}
 

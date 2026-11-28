@@ -102,9 +102,15 @@ def _get_heading_style(font_name):
 
 
 # ── 二、PDF 查重报告 ────────────────────────────────────────────────────
-@login_required
-def export_pdf_report(request):
-    """导出PDF查重报告，含原文对照和重复片段高亮"""
+def _render_pdf_report(records, request, title_text, filename):
+    """按统一版式生成 PDF 查重报告（供「全部记录」与「选中记录」两个入口共用）。
+
+    参数：
+        records (QuerySet|list): 已过滤、已排序的比对记录
+        request (HttpRequest): 当前请求（重复片段定位需要按当前用户取题库）
+        title_text (str): 报告标题
+        filename (str): 下载文件名
+    """
     font_name = _register_chinese_font()
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -121,21 +127,17 @@ def export_pdf_report(request):
     normal_style = _get_normal_style(font_name)
 
     # 标题
-    story.append(Paragraph("课程作业文本相似度检测报告", title_style))
+    story.append(Paragraph(title_text, title_style))
     story.append(Paragraph(f"生成时间：{now_local().strftime('%Y-%m-%d %H:%M:%S')}", normal_style))
     story.append(Spacer(1, 15))
 
-    records = filter_by_user(request, DetectRecord.objects.all())
-    ids = extract_record_ids(request)
-    if ids:
-        records = records.filter(id__in=ids)
-    records = records.order_by("-detect_time")
+    records = list(records)
     if not records:
         story.append(Paragraph("暂无比对记录", normal_style))
         doc.build(story)
         buffer.seek(0)
         response = HttpResponse(buffer, content_type="application/pdf")
-        response["Content-Disposition"] = 'attachment;filename="课程作业文本相似度检测报告.pdf"'
+        response["Content-Disposition"] = f'attachment;filename="{filename}"'
         return response
 
     # 汇总表
@@ -223,8 +225,21 @@ def export_pdf_report(request):
     doc.build(story)
     buffer.seek(0)
     response = HttpResponse(buffer, content_type="application/pdf")
-    response["Content-Disposition"] = 'attachment;filename="课程作业文本相似度检测报告.pdf"'
+    response["Content-Disposition"] = f'attachment;filename="{filename}"'
     return response
+
+
+@login_required
+def export_pdf_report(request):
+    """导出PDF查重报告（含原文对照和重复片段高亮）：全部记录或按选中ID导出"""
+    records = filter_by_user(request, DetectRecord.objects.all())
+    ids = extract_record_ids(request)
+    if ids:
+        records = records.filter(id__in=ids)
+    records = records.order_by("-detect_time")
+    return _render_pdf_report(records, request,
+                              "课程作业文本相似度检测报告",
+                              "课程作业文本相似度检测报告.pdf")
 
 
 # ── 三、Word 查重报告 ───────────────────────────────────────────────────
@@ -297,78 +312,22 @@ def export_word_report(request):
 @csrf_exempt
 @login_required
 def export_selected_pdf(request):
-    """批量导出选中记录的PDF查重报告"""
+    """批量导出选中记录的PDF查重报告
+
+    版式与「导出全部记录」共用 _render_pdf_report，避免两套渲染逻辑各自演化。
+    """
     if request.method != "POST":
         return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
     try:
         data = _load_json_body(request)
         ids = data.get("ids", [])
-    except:
+    except Exception:
+        # _load_json_body 内部已做容错，此处仅兜底非预期异常；不用裸 except
         ids = request.POST.getlist("ids[]")
     if not ids:
         return JsonResponse({"code": 400, "msg": "请选择要导出的记录"})
 
-    font_name = _register_chinese_font()
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=2*cm, leftMargin=2*cm, topMargin=2*cm, bottomMargin=2*cm)
-    story = []
-    title_style = _get_title_style(font_name)
-    heading_style = _get_heading_style(font_name)
-    normal_style = _get_normal_style(font_name)
-
-    story.append(Paragraph("课程作业文本相似度检测报告（选中记录）", title_style))
-    story.append(Paragraph(f"生成时间：{now_local().strftime('%Y-%m-%d %H:%M:%S')}", normal_style))
-    story.append(Spacer(1, 15))
-
     records = filter_by_user(request, DetectRecord.objects.filter(id__in=ids)).order_by("-detect_time")
-    if not records:
-        story.append(Paragraph("暂无选中的比对记录", normal_style))
-        doc.build(story)
-        buffer.seek(0)
-        response = HttpResponse(buffer, content_type="application/pdf")
-        response["Content-Disposition"] = 'attachment;filename="选中记录查重报告.pdf"'
-        return response
-
-    story.append(Paragraph("一、查重结果汇总", heading_style))
-    table_data = [["序号", "文档1", "文档2", "相似度", "相似度等级", "检测时间"]]
-    for idx, item in enumerate(records):
-        table_data.append([str(idx+1), item.doc1.filename, item.doc2.filename, f"{item.similarity*100:.2f}%", item.level, local_str(item.detect_time, "%Y-%m-%d %H:%M")])
-    table = Table(table_data, colWidths=[1.2*cm, 3.5*cm, 3.5*cm, 2*cm, 2.2*cm, 3*cm])
-    table.setStyle(TableStyle([
-        ("FONTNAME", (0,0), (-1,-1), font_name), ("FONTSIZE", (0,0), (-1,-1), 9),
-        ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#1e5bb8")), ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-        ("ALIGN", (0,0), (-1,-1), "CENTER"), ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("GRID", (0,0), (-1,-1), 0.5, colors.grey), ("TOPPADDING", (0,0), (-1,-1), 5), ("BOTTOMPADDING", (0,0), (-1,-1), 5),
-    ]))
-    story.append(table)
-    story.append(Spacer(1, 15))
-
-    for idx, item in enumerate(records):
-        story.append(Paragraph(f"二、记录{idx+1}详细信息", heading_style))
-        segments = get_repeat_segments(item.doc1, item.doc2, True, request.user.id)
-        info_data = [["文档1", item.doc1.filename], ["文档2", item.doc2.filename], ["相似度", f"{item.similarity*100:.2f}%"], ["相似度等级", item.level], ["检测时间", local_str(item.detect_time)]]
-        info_table = Table(info_data, colWidths=[3*cm, 12*cm])
-        info_table.setStyle(TableStyle([("FONTNAME", (0,0), (-1,-1), font_name), ("FONTSIZE", (0,0), (-1,-1), 10), ("GRID", (0,0), (-1,-1), 0.5, colors.grey), ("VALIGN", (0,0), (-1,-1), "MIDDLE"), ("TOPPADDING", (0,0), (-1,-1), 5), ("BOTTOMPADDING", (0,0), (-1,-1), 5)]))
-        story.append(info_table)
-        story.append(Spacer(1, 10))
-        if segments:
-            story.append(Paragraph("重复片段：", ParagraphStyle("seg_title", fontName=font_name, fontSize=11, leading=16, spaceAfter=6)))
-            for seg_idx, seg in enumerate(seg_texts(segments)[:20]):
-                seg_style = ParagraphStyle("seg_item", fontName=font_name, fontSize=9, leading=14, leftIndent=10, backColor=colors.HexColor("#fff3cd"), borderPadding=4, spaceAfter=3)
-                story.append(Paragraph(f"{seg_idx+1}. {seg}", seg_style))
-            if len(segments) > 20:
-                story.append(Paragraph(f"...共{len(segments)}处重复片段", normal_style))
-            story.append(Spacer(1, 10))
-        story.append(Paragraph(f"原文对照 - {item.doc1.filename}：", ParagraphStyle("doc_title", fontName=font_name, fontSize=11, leading=16, spaceAfter=6)))
-        story.extend(_highlight_text(item.doc1.raw_content, seg_texts(segments), font_name))
-        story.append(Spacer(1, 8))
-        story.append(Paragraph(f"原文对照 - {item.doc2.filename}：", ParagraphStyle("doc_title", fontName=font_name, fontSize=11, leading=16, spaceAfter=6)))
-        story.extend(_highlight_text(item.doc2.raw_content, seg_texts(segments), font_name))
-        if idx < len(records) - 1:
-            story.append(PageBreak())
-
-    doc.build(story)
-    buffer.seek(0)
-    response = HttpResponse(buffer, content_type="application/pdf")
-    response["Content-Disposition"] = 'attachment;filename="选中记录查重报告.pdf"'
-    return response
+    return _render_pdf_report(records, request,
+                              "课程作业文本相似度检测报告（选中记录）",
+                              "选中记录查重报告.pdf")

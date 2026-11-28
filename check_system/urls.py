@@ -107,8 +107,11 @@ urlpatterns = [
     path('api/backup/', views.backup_data, name='backup_data'),                    # 数据备份下载
 
     #  十一、模型训练API
-    path('api/train/', views.start_train_api, name='train_api'),                   # 启动模型训练
-    path('api/train/start/', views.start_train_api, name='start_train'),           # 启动训练（别名）
+    # 说明：api/train/ 为兼容保留的别名（前端调用 api/train/start/，
+    # 而 测试代码/08_系统增强功能测试/test_enhancement.py 直接调用 api/train/
+    # 做非法参数校验），两个入口指向同一视图，不可随意删除
+    path('api/train/', views.start_train_api, name='train_api'),                   # 启动模型训练（别名，供测试套件调用）
+    path('api/train/start/', views.start_train_api, name='start_train'),           # 启动模型训练（前端入口）
     path('api/train_log/', views.get_train_log, name='train_log'),                 # 获取训练日志
     path('api/train/status', views.train_status, name='train_status'),             # 获取训练状态
 

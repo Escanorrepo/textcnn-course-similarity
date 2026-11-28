@@ -27,10 +27,27 @@ sys.path.insert(0, BASE_DIR)
 DATA_DIR = os.path.join(BASE_DIR, "dataset")
 SAVE_DIR = os.path.join(BASE_DIR, "model_save")
 RUNS_DIR = os.path.join(BASE_DIR, "train", "train_runs")
+# 归档保留天数：仅用于「巡检提示」，训练脚本本身不执行删除。
+# train/train_runs/ 下的每次训练归档（训练日志 + 曲线 + 权重副本）是论文实验数据的一部分，
+# 不能被训练脚本在后台自动清掉；实际清理由运维脚本手动执行：
+#     python tools/09_运维维护/清理过期训练产物.py --apply   （默认仅预演，不删）
 RUN_KEEP_DAYS = 30
 
+
 def cleanup_old_runs(keep_days=RUN_KEEP_DAYS):
-    """删除超过 keep_days 天的训练run目录（按目录修改时间）。"""
+    """删除超过 keep_days 天的训练归档目录（按目录修改时间）。
+
+    ⚠ 高危操作，仅供手动运维与自动化测试使用：
+      - 训练流程**不会**自动调用本函数（训练结束只做 inspect_old_runs 巡检提示），
+        避免论文实验数据被后台自动清掉；
+      - 生产环境手动清理请用 tools/09_运维维护/清理过期训练产物.py（默认预演）。
+
+    参数：
+        keep_days (int): 保留天数
+
+    返回：
+        int: 已删除的目录数量
+    """
     if not os.path.isdir(RUNS_DIR):
         return 0
     removed = 0
@@ -46,6 +63,37 @@ def cleanup_old_runs(keep_days=RUN_KEEP_DAYS):
     if removed:
         print(f"[保留策略] 已清理 {removed} 个超过 {keep_days} 天的训练目录")
     return removed
+
+
+def inspect_old_runs(keep_days=RUN_KEEP_DAYS):
+    """巡检超过 keep_days 天的训练归档目录：只统计并提示，绝不删除。
+
+    训练流程在结束时调用本函数（而非 cleanup_old_runs），
+    确保训练归档（论文实验数据）不会被自动删除。
+
+    参数：
+        keep_days (int): 保留天数阈值
+
+    返回：
+        int: 过期归档目录的数量
+    """
+    if not os.path.isdir(RUNS_DIR):
+        return 0
+    cutoff = time.time() - keep_days * 86400
+    expired = []
+    for name in sorted(os.listdir(RUNS_DIR)):
+        p = os.path.join(RUNS_DIR, name)
+        if os.path.isdir(p) and os.path.getmtime(p) < cutoff:
+            expired.append(name)
+    if expired:
+        print(f"[归档巡检] 有 {len(expired)} 个训练归档超过 {keep_days} 天（属实验数据，默认保留）：")
+        for n in expired:
+            print(f"    - {n}")
+        print("[归档巡检] 如确需清理请手动执行："
+              "python tools/09_运维维护/清理过期训练产物.py --apply")
+    else:
+        print(f"[归档巡检] 无超过 {keep_days} 天的训练归档")
+    return len(expired)
 
 
 def archive_run(run_name, log_path, curve_path, model_path, config_text):
@@ -302,7 +350,8 @@ def main():
     archive_run(run_name, log_path,
                 os.path.join(BASE_DIR, "train", "train_logs", f"train_curve_v31_{args.tag}.png"),
                 model_path, config_text)
-    cleanup_old_runs()
+    # 只巡检不删除：训练归档属论文实验数据，清理须由运维脚本手动执行
+    inspect_old_runs()
     print(f"\n[完成] best dev acc = {best:.4f} @ ep{best_ep}，耗时 {time.time()-t0:.0f}s，tag={args.tag}")
 
 

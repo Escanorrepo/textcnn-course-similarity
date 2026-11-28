@@ -20,6 +20,13 @@ v3 改动：
   python train_v3.py --no-norm           # 关闭改动②的 LayerNorm
   python train_v3.py --loss mse          # 关闭改动③（回到 MSE）
   python train_v3.py --epochs 30 --tag full
+
+⚠ 状态：已废弃（deprecated）
+  本脚本是 v3.0 的历史版本，已被 train_v31.py 取代，保留用于论文中的
+  版本演进对照与消融复现，日常训练请使用 train_v31.py（线上模型与
+  experiments/v31_kernel_compare 对照实验均由 v3.1 链路产出）。
+  已知问题（本次已修）：产出的 checkpoint 未写 arch/vocab_file 字段，
+  线上 load_model 会按 v2 架构构建网络导致权重形状不匹配而加载失败。
 """
 import os, sys, json, time, argparse
 import torch
@@ -170,7 +177,12 @@ def main():
         orig_forward = model.forward
         def fwd_noavg(x, m=model):
             e = m.embedding(x).transpose(1, 2)
-            outs = [torch.max_pool1d(torch.relu(c(e)), torch.relu(c(e)).size(-1)).squeeze(-1) for c in m.convs]
+            outs = []
+            for c in m.convs:
+                # 修正：原先写 torch.max_pool1d(torch.relu(c(e)), torch.relu(c(e)).size(-1))，
+                # 每个卷积激活重复计算两次（结果正确但算力翻倍）；此处只算一次
+                h = torch.relu(c(e))
+                outs.append(torch.max_pool1d(h, h.size(-1)).squeeze(-1))
             o = torch.cat(outs, 1)
             return m.dropout(m.norm(o))
         model.forward = fwd_noavg
@@ -212,6 +224,10 @@ def main():
                         "embed_dim": EMBED_DIM, "filter_sizes": [2, 3, 4],
                         "num_filters": NUM_FILTERS, "max_seq_len": MAX_SEQ_LEN,
                         "best_acc": best, "tag": args.tag, "suffix": suffix,
+                        # 补充 arch 与 vocab_file：线上 load_model 依此判断网络架构并
+                        # 加载配套词表，缺失时会按 v2 架构构建导致权重形状不匹配而加载失败
+                        "arch": "v3",
+                        "vocab_file": f"vocab_v3_{suffix}.json",
                         "config": vars(args)},
                        os.path.join(SAVE_DIR, f"textcnn_v3_{args.tag}.pth"))
             mark = " ← best"

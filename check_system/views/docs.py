@@ -36,7 +36,11 @@ def upload_file(request):
         return JsonResponse({"code": 400, "msg": "仅支持doc/docx/pdf/txt格式文件"})
 
     # 检查同名文档
-    existing = filter_by_user(request, Document.objects.filter(filename=file.name)).first()
+    # 注意：同名检查只在「当前用户自己上传的文档」中进行。版本组（group_id）本就是
+    # 按上传者维度组织的，若沿用 filter_by_user（教师全局视图下不过滤），
+    # 教师上传同名文件时会命中他人文档，导致版本号跨用户串组、
+    # 甚至把他人文档移入自己文件夹（见下方"移动到文件夹"分支）。
+    existing = Document.objects.filter(filename=file.name, user=request.user).first()
     folder_id = request.POST.get("folder_id", "")
     target_folder = None
     if folder_id and folder_id != "null" and folder_id != "":
@@ -282,7 +286,8 @@ def update_doc_content(request):
         return JsonResponse({"code": 404, "msg": "文档不存在"})
     doc.raw_content = content
     doc.content = clean_text(content)
-    doc.word_count = len(content.replace(" ", "").replace("\n", ""))
+    # 说明：Document 模型无 word_count 字段（列表与备份中的字数均为实时统计），
+    # 此处原有一行 doc.word_count = ... 赋值不会落库，属无效代码，已移除
     doc.save()
     OperationLog.objects.create(user=request.user, action="编辑文档", detail=f"编辑文档: {doc.filename}")
     return JsonResponse({"code": 200, "msg": "保存成功"})

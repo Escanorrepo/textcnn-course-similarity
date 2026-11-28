@@ -46,8 +46,17 @@ def upload_question_bank(request):
     if ext not in [".doc", ".docx", ".pdf", ".txt"]:
         return JsonResponse({"code": 400, "msg": "仅支持doc/docx/pdf/txt格式"})
     try:
-        os.makedirs(_get_question_bank_dir(request.user.id), exist_ok=True)
-        save_path = os.path.join(_get_question_bank_dir(request.user.id), file.name)
+        qb_dir = _get_question_bank_dir(request.user.id)
+        os.makedirs(qb_dir, exist_ok=True)
+        # 同名题库文件不覆盖：自动追加 _1/_2 序号，避免后传的题库覆盖先传的源文件
+        # （条目名同步使用最终文件名，删除条目时才能正确定位到物理文件）
+        base_name, base_ext = os.path.splitext(file.name)
+        save_name = file.name
+        seq = 1
+        while os.path.exists(os.path.join(qb_dir, save_name)):
+            save_name = f"{base_name}_{seq}{base_ext}"
+            seq += 1
+        save_path = os.path.join(qb_dir, save_name)
         with open(save_path, "wb+") as f:
             for chunk in file.chunks():
                 f.write(chunk)
@@ -59,13 +68,13 @@ def upload_question_bank(request):
         new_id = max([it.get("id", 0) for it in items], default=0) + 1
         items.append({
             "id": new_id,
-            "name": file.name,
+            "name": save_name,
             "source": "upload",
             "content": text,
             "created_at": now_local().strftime("%Y-%m-%d %H:%M:%S"),
         })
         _save_question_bank(items, request.user.id)
-        OperationLog.objects.create(user=request.user, action="上传题库", detail=f"上传题库文档：{file.name}（{len(text)}字）")
+        OperationLog.objects.create(user=request.user, action="上传题库", detail=f"上传题库文档：{save_name}（{len(text)}字）")
         return JsonResponse({"code": 200, "msg": "题库上传成功", "id": new_id, "char_count": len(text)})
     except Exception as e:
         logger.exception("题库上传失败 用户=%s: %s", getattr(request.user, "username", "?"), e)
@@ -119,13 +128,18 @@ def delete_question_bank(request):
         qid = request.POST.get("id")
     if not qid:
         return JsonResponse({"code": 400, "msg": "缺少题库ID"})
+    # 题库 ID 必须为数字：直接 int(qid) 遇非数字会抛 ValueError 导致 500
+    try:
+        qid = int(qid)
+    except (TypeError, ValueError):
+        return JsonResponse({"code": 400, "msg": "题库ID非法，应为数字"})
     items = _load_question_bank(request.user.id)
-    new_items = [it for it in items if it.get("id") != int(qid)]
+    new_items = [it for it in items if it.get("id") != qid]
     if len(new_items) == len(items):
         return JsonResponse({"code": 404, "msg": "题库不存在"})
     # 如果是文件上传的，同时删除文件
     for it in items:
-        if it.get("id") == int(qid) and it.get("source") == "upload":
+        if it.get("id") == qid and it.get("source") == "upload":
             qdir = _get_question_bank_dir(request.user.id)
             fpath = os.path.join(qdir, it.get("name", ""))
             if not os.path.exists(fpath):
@@ -162,12 +176,16 @@ def update_question_bank(request):
         content = request.POST.get("content", "")
     if not qid:
         return JsonResponse({"code": 400, "msg": "缺少题库ID"})
+    try:
+        qid = int(qid)
+    except (TypeError, ValueError):
+        return JsonResponse({"code": 400, "msg": "题库ID非法，应为数字"})
     if not name:
         return JsonResponse({"code": 400, "msg": "题库名称不能为空"})
     items = _load_question_bank(request.user.id)
     found = False
     for it in items:
-        if it.get("id") == int(qid):
+        if it.get("id") == qid:
             it["name"] = name
             it["content"] = content
             it["updated_at"] = now_local().strftime("%Y-%m-%d %H:%M:%S")
@@ -193,8 +211,12 @@ def preview_question_bank(request):
     qid = request.GET.get("id")
     if not qid:
         return JsonResponse({"code": 400, "msg": "缺少题库ID"})
+    try:
+        qid = int(qid)
+    except (TypeError, ValueError):
+        return JsonResponse({"code": 400, "msg": "题库ID非法，应为数字"})
     items = _load_question_bank(request.user.id)
     for it in items:
-        if it.get("id") == int(qid):
+        if it.get("id") == qid:
             return JsonResponse({"code": 200, "name": it.get("name"), "content": it.get("content", ""), "source": it.get("source")})
     return JsonResponse({"code": 404, "msg": "题库不存在"})

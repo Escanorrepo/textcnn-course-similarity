@@ -26,14 +26,18 @@ def get_operation_logs(request):
 
 @login_required
 def export_operation_logs(request):
-    """导出操作日志为CSV"""
+    """导出操作日志为CSV
+
+    使用 csv.writer 而非手工字符串拼接：操作详情中常含逗号、顿号与换行
+    （如「文档A.docx, 文档B.docx」），手工拼接会导致列错位、Excel 打开即乱。
+    """
     logs = OperationLog.objects.filter(user=request.user).order_by("-create_time")
     response = HttpResponse(content_type="text/csv;charset=utf-8-sig")
     response["Content-Disposition"] = f'attachment;filename="操作日志_{request.user.username}.csv"'
-    response.write("\ufeff")
-    response.write("操作类型,操作详情,操作时间\n")
+    writer = csv.writer(response)
+    writer.writerow(["操作类型", "操作详情", "操作时间"])
     for log in logs:
-        response.write(f"{log.action},{log.detail},{local_str(log.create_time)}\n")
+        writer.writerow([log.action, log.detail, local_str(log.create_time)])
     return response
 
 

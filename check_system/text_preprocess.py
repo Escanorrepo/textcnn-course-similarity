@@ -51,6 +51,11 @@ def seg_text(text):
     """
     jieba中文分词：先清洗文本，再使用jieba进行精确模式分词。
 
+    实现说明：与 seg_text_full 委托同一份实现（两者当前行为完全一致，
+    均保留单字词与停用词）。保留两个入口是为了在调用点标明用途——
+    统计分支用 seg_text、语义分支用 seg_text_full，后续若分词策略分化，
+    只需改各自实现而不影响调用点。
+
     参数：
         text (str): 原始文本
 
@@ -61,7 +66,7 @@ def seg_text(text):
         >>> seg_text("自然语言处理很有趣")
         ['自然语言', '处理', '很', '有趣']
     """
-    return jieba.lcut(clean_text(text))
+    return seg_text_full(text)
 
 
 def filter_stopwords(words):

@@ -5,10 +5,10 @@
 算法清单：
    1. calc_cosine_similarity(vec1, vec2)       — 向量余弦相似度（通用，系统实际使用）
    2. calc_tfidf_similarity(words1, words2)    — TF-IDF加权余弦相似度（系统实际使用）
-   3. find_common_segments_with_pos(s1, s2)    — 带位置的公共子串提取（系统实际使用，前端黄色高亮）
-   4. find_all_common_substrings(s1, s2)       — 公共子串提取（不带位置，保留的基础版本）
+   3. find_common_segments_vectorized(s1, s2)  — 带位置的公共子串提取（系统实际使用，前端黄色高亮）
  多算法融合权重（在 views/detect.py 中使用）：
-   两两比对：TextCNN语义 60% + TF-IDF 25% + 词频余弦 15%；全库比对：TextCNN语义 70% + 词频余弦 30%
+   两两比对与全库比对统一采用同一套权重策略（按文档粒度自适应）：
+   语义(TextCNN) + TF-IDF + 词频余弦 三路融合，短文本偏语义、长文档偏统计。
 """
 import math
 
@@ -87,115 +87,7 @@ def calc_tfidf_similarity(words1, words2):
     return calc_cosine_similarity(vec1, vec2)
 
 
-# ── 三、公共子串提取（重复片段） ────────────────────────────────────────────────
-def find_all_common_substrings(s1, s2, min_len=4):
-    """
-    提取两份文本中所有满足最小长度的公共子串，用于重复片段高亮标注。
-    使用动态规划算法（最长公共子串的变体），自动去重并过滤被长片段
-    包含的短片段，返回多段不重复的重复内容。
-
-    算法原理：
-        dp[i][j]表示s1前i个字符和s2前j个字符的最长公共后缀长度，
-        当s1[i-1]==s2[j-1]时dp[i][j]=dp[i-1][j-1]+1，否则为0。
-        当dp[i][j]>=min_len时，记录该公共子串。
-
-    参数：
-        s1 (str): 文本A（如文档A的清洗后文本）
-        s2 (str): 文本B（如文档B的清洗后文本）
-        min_len (int): 最小重复片段长度，默认4个字符
-
-    返回：
-        list[str]: 公共子串列表，按长度降序排列，已去重和去包含
-
-    用法示例：
-        >>> find_all_common_substrings("这是一段测试文本", "这是一段验证文本")
-        ['这是一段', '文本']
-    """
-    l1, l2 = len(s1), len(s2)
-    # DP表：dp[i][j]存储以s1[i-1]和s2[j-1]结尾的最长公共子串长度
-    dp = [[0] * (l2 + 1) for _ in range(l1 + 1)]
-    substr_set = set()
-
-    # 填充DP表，收集所有满足最小长度的公共子串
-    for i in range(1, l1 + 1):
-        for j in range(1, l2 + 1):
-            if s1[i - 1].casefold() == s2[j - 1].casefold():  # 忽略英文大小写
-                dp[i][j] = dp[i - 1][j - 1] + 1
-                if dp[i][j] >= min_len:
-                    substr = s1[i - dp[i][j]: i]
-                    substr_set.add(substr)
-            else:
-                dp[i][j] = 0
-
-    # 按长度降序排序
-    sorted_subs = sorted(substr_set, key=lambda x: len(x), reverse=True)
-    # 过滤被更长字符串包含的短片段（避免重复标注）
-    result = []
-    for s in sorted_subs:
-        contained = False
-        for kept in result:
-            if s in kept:
-                contained = True
-                break
-        if not contained:
-            result.append(s)
-    return result
-
-
-# ── 五、带位置的重复片段定位（前端高亮用） ───────────────────────────────────────────
-def find_common_segments_with_pos(s1, s2, min_len=4):
-    """
-    带【字符位置】的公共子串提取（位置感知高亮的核心）。
-
-    与 find_all_common_substrings 的区别：
-      本函数不仅返回重复文本，还返回该文本在 s1、s2 中出现的全部字符区间。
-      这样前端可以"只高亮指定位置"——同一个词在答案区重复就标黄，
-      它在题目区（已被掩码成等长空格）的同名出现不会被误标。
-
-    参数：
-        s1 (str): 文本A（应为"题目行已掩码成等长空格"的文本，位置与原文一一对应）
-        s2 (str): 文本B（同上）
-        min_len (int): 最小片段长度
-
-    返回：
-        list[dict]: 每个元素 {"text": 片段文本,
-                              "pos1": [(起,止),...],
-                              "pos2": [(起,止),...]}
-        已按长度降序、去包含。
-    """
-    l1, l2 = len(s1), len(s2)
-    dp = [[0] * (l2 + 1) for _ in range(l1 + 1)]
-    found = {}
-
-    for i in range(1, l1 + 1):
-        for j in range(1, l2 + 1):
-            if s1[i - 1].casefold() == s2[j - 1].casefold():  # 忽略英文大小写
-                dp[i][j] = dp[i - 1][j - 1] + 1
-                if dp[i][j] >= min_len:
-                    length = dp[i][j]
-                    text = s1[i - length:i]
-                    if text not in found:
-                        found[text] = {"p1": set(), "p2": set()}
-                    found[text]["p1"].add((i - length, i))
-                    found[text]["p2"].add((j - length, j))
-            else:
-                dp[i][j] = 0
-
-    result = []
-    kept_texts = []
-    for text in sorted(found.keys(), key=len, reverse=True):
-        if any(text in k for k in kept_texts):
-            continue
-        kept_texts.append(text)
-        result.append({
-            "text": text,
-            "pos1": sorted(found[text]["p1"]),
-            "pos2": sorted(found[text]["p2"]),
-        })
-    return result
-
-
-# ── 六、带位置的重复片段定位（逐行向量化的最长公共子串 DP） ─────────────────────
+# ── 三、带位置的重复片段定位（逐行向量化的最长公共子串 DP） ─────────────────────
 # 性能：
 #   原实现为 Python 双层循环，时间复杂度 O(n×m) 且每格一次 Python 解释开销，
 #   1800 字文档单次约 1.6 秒，是长文档查重的性能瓶颈。
@@ -217,8 +109,21 @@ def find_common_segments_vectorized(s1, s2, min_len=4):
 
     返回：
         list[dict]: {"text": 片段文本, "pos1": [(起,止)...], "pos2": [(起,止)...]}
-        结构与 find_common_segments_with_pos 完全一致，可直接替换。
+        每项含文本及其在 s1/s2 中的全部出现位置，供前端按位置高亮。
     """
+    # 完全相同的两份文本（整篇照抄）走快速路径：
+    #   此时最长公共子串即全文，逐位 DP 会在 n×m 个格子上全部命中，
+    #   通用路径将产生数百万次 Python 级循环（秒级卡顿）。
+    #   结果与通用路径完全等价：最长片段=全文，位置集合各为 [(0, len)]。
+    if s1 == s2:
+        if len(s1) < min_len:
+            return []
+        return [{
+            "text": s1,
+            "pos1": [(0, len(s1))],
+            "pos2": [(0, len(s2))],
+        }]
+
     # 以 UTF-32 码点数组比较，避免逐字符 Python 调用；lower() 与原实现的大小写
     # 忽略语义保持一致（逐字符 lower 不改变字符数，位置可映射回原文）
     A = np.frombuffer(s1.lower().encode("utf-32-le"), dtype=np.uint32)
