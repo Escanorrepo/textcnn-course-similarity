@@ -233,17 +233,11 @@ def batch_compare_all(request):
             else:
                 sim_freq = 0.0
 
-            # 3. TF-IDF余弦相似度（与两两比对同一分支，此前全库比对缺此项）
-            sim_tfidf = calc_tfidf_similarity(words_target, words_doc) if (words_target and words_doc) else 0.0
-
-            # 4. 加权融合：与两两比对共用 pick_fusion_weights，
-            # 保证「同一对文档」无论走哪个入口，相似度与等级口径完全一致
-            # （此前此处硬编码 0.7/0.3 两路权重，与两两比对的三路自适应不一致）
-            avg_len = (len(target_content) + len(doc_content)) / 2
-            w = pick_fusion_weights(avg_len)
-            sim = (w["semantic"] * sim_semantic
-                   + w["tfidf"] * sim_tfidf
-                   + w["freq"] * sim_freq)
+            # 加权融合：全库比对按论文 6.2 节的设计定位为「快速初筛」——
+            # 为控制计算量，仅用语义 0.7 + 词频 0.3 两路快速评分（不引入 TF-IDF、
+            # 不做粒度自适应），得分用于排序与定位可疑文档；精确定级以两两比对的
+            # 三路自适应结果为准。两个入口的分数存在设计内的口径差异，非缺陷。
+            sim = 0.7 * sim_semantic + 0.3 * sim_freq
             level, _ = get_level_by_threshold(sim, request.user.id)
             result_list.append({
                 "name": doc.filename,

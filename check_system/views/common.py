@@ -278,6 +278,7 @@ __all__ = [
     "start_train_api",
     "subprocess",
     "sys",
+    "text_to_ids",
     "timezone",
     "torch",
     "traceback",
@@ -426,6 +427,26 @@ def load_vocab(path=None):
     if path:
         VOCAB_PATH = path
     return word2id
+
+
+def text_to_ids(text, max_len=32):
+    """文本转 token id（论文第3章引用的预处理入口函数）。
+    语义分支的分词方式随模型架构切换：
+      · v3 架构：保留单字词与停用词（seg_text_full），与训练侧完全一致；
+      · v2 架构：沿用 filter_stopwords(seg_text(...))，保持旧权重行为不变。
+    线上推理主链路走 extract_feature（内部自带 to_padded 编码），
+    本函数保留为论文描述的独立编码入口与离线脚本复用接口。"""
+    if word2id is None:
+        load_vocab()
+    if word2id is None:
+        return [0] * max_len
+    words = seg_text_full(text) if SEMANTIC_FULL_CUT else filter_stopwords(seg_text(text))
+    ids = [word2id.get(w, 1) for w in words]
+    if len(ids) > max_len:
+        ids = ids[:max_len]
+    else:
+        ids += [0] * (max_len - len(ids))
+    return ids
 
 
 # ── 四、TextCNN 模型加载与特征推理 ─────────────────────────────────────────────
