@@ -4,6 +4,16 @@
 依赖：from .common import *（模型、工具函数、第三方库均由公共层提供）
 """
 
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  前置区   融合权重常量与自适应插值
+#  一       相似度比对（两两比对 / 全库比对，核心查重入口）
+#  二       比对记录查询（分页列表 / 详情）
+#  三       记录删除与导出（CSV / PDF / Word）
+#  四       查重统计图表（首页统计卡片 / 7 日趋势）
+#  五       备注 / 收藏 / 同文档对历史趋势
+#  六       批量删除记录
+# ═════════════════════════════════════════════════════════════
+
 from django.core.exceptions import ImproperlyConfigured
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
@@ -14,6 +24,8 @@ import time
 logger = logging.getLogger(__name__)
 
 # ── 多算法融合权重（按文档粒度自适应，两套权重均由各自场景的标注数据标定） ──────────
+#    用途：用途：定义两两比对的三路融合权重——短文本语义主导、长文档统计均衡，按两文档平均字数线性插值
+#    包含：包含：融合权重常量 / pick_fusion_weights
 # 长文档（课程作业，约 1800 字）：抄袭以字面复制为主，词项统计占优
 FUSION_WEIGHTS = {"semantic": 0.45, "tfidf": 0.40, "freq": 0.15}
 # 短文本（问答/短句，实测中位 12 字）：语义匹配占优，TextCNN 为主
@@ -57,6 +69,8 @@ if abs(sum(FUSION_WEIGHTS.values()) - 1.0) > 1e-6:
 
 
 # ── 一、相似度比对（两两 / 全库） ──────────────────────────────────────────────
+#    用途：用途：核心查重入口——题干屏蔽、三路特征提取、自适应融合评分、按用户阈值判定等级并写入比对记录
+#    包含：包含：api_detect / batch_compare_all / batch_cmp
 @login_required
 def detect_similarity(request):
     """两两比对API：计算两份文档的综合相似度，记录结果，返回重复片段"""
@@ -254,6 +268,8 @@ def batch_compare_all(request):
 
 
 # ── 二、比对记录查询 ──────────────────────────────────────────────────────
+#    用途：用途：查重记录的分页列表与详情查看（含原文与重复片段）
+#    包含：包含：get_records / record_detail
 @login_required
 def get_records(request):
     """获取比对记录列表API：支持分页、排序、等级筛选"""
@@ -316,6 +332,8 @@ def get_record_detail(request):
 
 
 # ── 三、记录删除与导出 ─────────────────────────────────────────────────────
+#    用途：用途：比对记录删除与 CSV / PDF / Word 三种报告导出
+#    包含：包含：delete_record / export / export_pdf / export_word
 @login_required
 def delete_record(request):
     """删除单条比对记录API"""
@@ -362,6 +380,8 @@ def export_records(request):
 
 
 # ── 四、查重统计图表 ──────────────────────────────────────────────────────
+#    用途：用途：首页统计卡片与近 7 天查重次数趋势图数据
+#    包含：包含：stats / trend
 @login_required
 def get_similarity_trend(request):
     """近7天比对次数趋势"""
@@ -420,6 +440,8 @@ def get_stats(request):
 
 
 # ── 五、备注 / 收藏 / 历史 ────────────────────────────────────────────────
+#    用途：用途：记录备注保存、收藏切换、同一文档对的历史相似度趋势
+#    包含：包含：save_remark / toggle_favorite / record_history
 @login_required
 def save_remark(request):
     """保存比对记录备注"""
@@ -471,6 +493,8 @@ def toggle_favorite(request):
 
 
 # ── 六、批量删除记录 ──────────────────────────────────────────────────────
+#    用途：用途：按 ID 列表批量删除选中的比对记录
+#    包含：包含：batch_delete_records
 @login_required
 def batch_delete_records(request):
     """批量删除比对记录API"""

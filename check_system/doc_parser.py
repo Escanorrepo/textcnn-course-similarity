@@ -10,6 +10,13 @@
  主要函数：
    extract_file_text(file_path) — 根据文件扩展名自动选择解析器，返回纯文本
 """
+
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  一       .doc 解析方案 A：内置 antiword（doc2txt，免装 Word）
+#  二       .doc 解析方案 B：调用本机 Word COM（win32com 回退）
+#  三       .docx 解析（python-docx，含表格文本）
+#  四       统一解析入口（按扩展名自动选择解析器）
+# ═════════════════════════════════════════════════════════════
 import os
 from docx import Document
 import fitz  # PyMuPDF，用于解析 PDF 文件
@@ -20,6 +27,8 @@ logger = logging.getLogger(__name__)
 
 
 # ── 一、.doc 解析方案A：内置 antiword（doc2txt，免装Word） ──────────────────────
+#    用途：用途：用内置 doc2txt（antiword）提取老式 .doc 文本，无需安装 Word
+#    包含：包含：doc2txt 调用封装
 def _extract_doc_by_doc2txt(file_path):
     """
     用 doc2txt（内置 antiword）解析 .doc 文件。
@@ -41,6 +50,8 @@ def _extract_doc_by_doc2txt(file_path):
 
 
 # ── 二、.doc 解析方案B：调用本机 Word（win32com 回退） ───────────────────────────
+#    用途：用途：方案 A 失败时调用本机 Word COM（win32com）转换提取，需已安装 Microsoft Word
+#    包含：包含：win32com 回退封装
 def _extract_doc_by_word(file_path):
     """
     回退方案：用本机 Microsoft Word（COM接口）解析 .doc 文件。
@@ -89,6 +100,8 @@ def _extract_doc_by_word(file_path):
 
 
 # ── 三、.docx 解析（python-docx，含表格文本） ─────────────────────────────────
+#    用途：用途：python-docx 提取段落与表格文本
+#    包含：包含：docx 提取封装
 def extract_doc_text(file_path):
     """
     解析老版 Word 文档（.doc），自动选择最佳解析方案。
@@ -134,6 +147,8 @@ def extract_doc_text(file_path):
 
 
 # ── 四、统一解析入口：按扩展名自动选择解析器 ──────────────────────────────────────────
+#    用途：用途：按扩展名分发到对应解析器，返回纯文本；PDF 走 PyMuPDF、txt 自动判断 UTF-8/GBK
+#    包含：包含：extract_file_text
 def extract_file_text(file_path):
     """
     从 .doc / .docx / .pdf / .txt 文件中提取纯文本内容。

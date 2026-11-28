@@ -70,8 +70,8 @@
       "url": "GET /api/backup/",
       "expect": "成功",
       "status": 200,
-      "resp": "{\"backup_time\": \"2026-11-28 19:34:37\", \"username\": \"tst_a_1128193436\", \"documents\": [], \"records\": [], \"summary\": {\"doc_count\": 0, \"record_count\": 0}}",
-      "detail": "备份接口仅导出本人数据(username=tst_a_1128193436)，隔离正确",
+      "resp": "{\"backup_time\": \"2026-11-28 20:36:33\", \"username\": \"tst_a_1128203632\", \"documents\": [], \"records\": [], \"summary\": {\"doc_count\": 0, \"record_count\": 0}}",
+      "detail": "备份接口仅导出本人数据(username=tst_a_1128203632)，隔离正确",
       "passed": true
     },
     {
@@ -125,8 +125,8 @@
       "url": "POST /api/create_folder/",
       "expect": "成功",
       "status": 200,
-      "resp": "{\"code\": 200, \"data\": {\"id\": 190, \"name\": \"私密作业夹\", \"is_public\": false}}",
-      "detail": "folder_id=190",
+      "resp": "{\"code\": 200, \"data\": {\"id\": 199, \"name\": \"私密作业夹\", \"is_public\": false}}",
+      "detail": "folder_id=199",
       "passed": true
     },
     {
@@ -136,7 +136,7 @@
       "url": "POST /api/create_folder/ is_public=true",
       "expect": "成功",
       "status": 200,
-      "resp": "{\"code\": 200, \"data\": {\"id\": 191, \"name\": \"想公开的夹\", \"is_public\": false}}",
+      "resp": "{\"code\": 200, \"data\": {\"id\": 200, \"name\": \"想公开的夹\", \"is_public\": false}}",
       "detail": "返回is_public=False，应为False",
       "passed": true
     },
@@ -176,8 +176,8 @@
     {
       "group": "越权数据",
       "name": "B读取A的私有文件夹文档",
-      "method": "GET /api/docs/?folder_id=190",
-      "url": "GET /api/docs/?folder_id=190",
+      "method": "GET /api/docs/?folder_id=199",
+      "url": "GET /api/docs/?folder_id=199",
       "expect": "成功",
       "status": 200,
       "resp": "{\"code\": 200, \"data\": []}",
@@ -301,7 +301,7 @@
       "url": "GET /api/login_logs/",
       "expect": "成功",
       "status": 200,
-      "resp": "{\"code\": 200, \"data\": [{\"id\": 609, \"username\": \"tst_b_1128193436\", \"ip\": \"127.0.0.1\", \"user_agent\": \"python-requests/2.34.2\", \"login_time\": \"2026-11-28 19:34:37\"}]}",
+      "resp": "{\"code\": 200, \"data\": [{\"id\": 622, \"username\": \"tst_b_1128203632\", \"ip\": \"127.0.0.1\", \"user_agent\": \"python-requests/2.34.2\", \"login_time\": \"2026-11-28 20:36:33\"}]}",
       "detail": "日志1条，均为本人=True",
       "passed": true
     },

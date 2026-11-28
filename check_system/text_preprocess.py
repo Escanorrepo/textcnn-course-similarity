@@ -8,6 +8,13 @@
    seg_text(text)            — jieba中文分词
    filter_stopwords(words)   — 过滤停用词和单字词
 """
+
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  一       文本清洗（全半角/多余空白/不可见字符）
+#  二       jieba 精确模式分词
+#  三       停用词与单字词过滤（词表 data/stopwords.txt）
+#  四       完整预处理流水线入口（清洗→分词→过滤）
+# ═════════════════════════════════════════════════════════════
 import jieba
 import re
 import os
@@ -26,6 +33,10 @@ if os.path.exists(STOPWORDS_PATH):
                 _stop_words.add(word)
 
 
+
+# ── 一、文本清洗 ────────────────────────────────────────────────────────
+#    用途：用途：全角转半角、去多余空白与不可见字符，产出干净文本供分词
+#    包含：包含：clean_text
 def clean_text(text):
     """
     文本清洗：去除特殊符号、冗余字符，只保留中文、英文和数字。
@@ -47,6 +58,10 @@ def clean_text(text):
     return text.strip()
 
 
+
+# ── 二、jieba 分词 ────────────────────────────────────────────────────────
+#    用途：用途：jieba 精确模式切词（词典启动时预热）
+#    包含：包含：seg_text
 def seg_text(text):
     """
     jieba中文分词：先清洗文本，再使用jieba进行精确模式分词。
@@ -69,6 +84,10 @@ def seg_text(text):
     return seg_text_full(text)
 
 
+
+# ── 三、停用词过滤 ────────────────────────────────────────────────────────
+#    用途：用途：过滤停用词与单字词，保留有效词汇参与相似度计算
+#    包含：包含：filter_stopwords
 def filter_stopwords(words):
     """
     过滤停用词和长度≤1的短词，保留有实际语义的词语。
@@ -86,6 +105,10 @@ def filter_stopwords(words):
     return [w for w in words if w not in _stop_words and len(w) > 1]
 
 
+
+# ── 二、jieba 分词 ────────────────────────────────────────────────────────
+#    用途：用途：jieba 精确模式切词（词典启动时预热）
+#    包含：包含：seg_text
 def seg_text_full(text):
     """
     语义分支专用分词：仅做清洗与切分，保留单字词与全部停用词。

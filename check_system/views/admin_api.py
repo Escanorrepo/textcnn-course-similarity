@@ -4,6 +4,15 @@
 依赖：from .common import *（模型、工具函数、第三方库均由公共层提供）
 """
 
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  一       操作日志（查询 / CSV 导出）
+#  二       系统公告管理
+#  三       视图切换与数据备份
+#  四       用户账号管理（教师授权 / 注销联动文件清理）
+#  五       全局文档管理（教师跨用户管理）
+#  六       登录日志与系统统计
+# ═════════════════════════════════════════════════════════════
+
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
 import logging
@@ -12,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 
 # ── 一、操作日志（查询 / 导出） ───────────────────────────────────────────────
+#    用途：用途：全站关键操作审计日志的查询与 CSV 导出
+#    包含：包含：operation_logs / export_operation_logs
 @login_required
 def get_operation_logs(request):
     """获取操作日志"""
@@ -42,6 +53,8 @@ def export_operation_logs(request):
 
 
 # ── 二、系统公告管理 ──────────────────────────────────────────────────────
+#    用途：用途：管理员发布、查看与删除系统公告
+#    包含：包含：announcements 系列
 @login_required
 def get_announcements(request):
     """获取当前生效的公告"""
@@ -95,6 +108,8 @@ def delete_announcement(request):
 
 
 # ── 三、视图切换与数据备份 ───────────────────────────────────────────────────
+#    用途：用途：管理端视图状态与数据备份导出
+#    包含：包含：view_status / backup
 @login_required
 def get_view_status(request):
     """获取当前视图模式和是否管理员"""
@@ -143,6 +158,8 @@ def backup_data(request):
 
 
 # ── 四、用户账号管理 ──────────────────────────────────────────────────────
+#    用途：用途：用户列表（含文档/记录计数）、教师授权、账号启用停用、注销——注销时 pre_delete 信号联动清理其磁盘文件（阈值/题库/文档原件）
+#    包含：包含：admin_users / set_teacher / create_teacher / delete_user / toggle_user_active
 @login_required
 def admin_users(request):
     """最高权限（admin）查看所有用户"""
@@ -273,6 +290,8 @@ def create_teacher(request):
 
 
 # ── 五、全局文档管理 ──────────────────────────────────────────────────────
+#    用途：用途：教师查看并管理全部用户的文档
+#    包含：包含：admin_all_docs
 @login_required
 def admin_all_docs(request):
     """管理员获取所有用户文档"""
@@ -300,6 +319,8 @@ def admin_all_docs(request):
 
 
 # ── 六、登录日志与系统统计 ───────────────────────────────────────────────────
+#    用途：用途：登录日志查询与系统级全局统计
+#    包含：包含：login_logs / system_stats
 @login_required
 def get_login_logs(request):
     """获取登录日志"""

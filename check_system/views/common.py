@@ -5,7 +5,25 @@
       其他业务模块统一 from .common import * 调用。
 """
 
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  前置区   依赖导入（第三方 / 项目内部）/ 全局状态与路径常量 /
+#           运行指标采集 / 题库路径与归一化正则 / __all__ 导出清单
+#  〇       北京时间工具（数据库 UTC → 界面北京时间）
+#  一       视图模式与读权限工具（教师全局 / 学生本人可见性）
+#  二       相似度等级判定（按用户阈值分四档）
+#  三       词表加载与文本编码
+#  四       TextCNN 模型加载与特征推理（核心引擎）
+#  五       模型信息查看
+#  六       比对阈值读写（按用户隔离 JSON）
+#  七       题库读写与文本归一化
+#  八       题目遮蔽与定位（查重时排除题干，保留字符位置）
+#  九       分词与重复片段提取
+#  十       模型训练（异步子进程 + 择优热切换）
+# ═════════════════════════════════════════════════════════════
+
 # ── 依赖导入：第三方库与 Django 内置组件 ─────────────────────────────────────
+#    用途：集中导入 PyTorch / Django / ReportLab 等外部依赖，供全部业务模块共用
+#    包含：import 区（无可执行业务逻辑）
 import os
 import sys
 import csv
@@ -42,6 +60,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
 # ── 依赖导入：本项目内部模块（模型 / 解析 / 预处理 / 相似度 / 网络） ─────────────────────
+#    用途：导入模型网络定义、文档解析、文本预处理与相似度算法等项目内部模块
+#    包含：textcnn_model / doc_parser / text_preprocess / similarity
 from ..models import Document, DetectRecord, UserProfile, OperationLog, Folder, Announcement, LoginLog
 from ..doc_parser import extract_file_text
 from ..text_preprocess import seg_text, filter_stopwords, clean_text, seg_text_full
@@ -55,6 +75,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 # ── 全局状态：训练标记 / 阈值 / 模型变量 / 路径常量 ─────────────────────────────────
+#    用途：定义模型与词向量路径、训练状态标记、融合阈值、推理常量等模块级全局变量
+#    包含：SIM_THRESHOLD / MODEL_SAVE_DIR / ACTIVE_MODEL_FILE / MAX_SEQ_LEN / TRAIN_FINISHED / TRAIN_RESULT
 TRAIN_FINISHED = True
 # 最近一次训练的结论：是否上线、新/旧验证准确率、上线权重文件名（供前端展示）
 TRAIN_RESULT = {}
@@ -96,6 +118,8 @@ SEMANTIC_FULL_CUT = False
 CHUNK_MAX = 12
 
 # ── 运行指标（供 /api/metrics/ 暴露，进程内累计，重启清零） ────────────────────
+#    用途：进程内累计查重次数与响应耗时分布（重启清零），供 /api/metrics/ 与健康检查读取
+#    包含：record_detect_time / metrics_snapshot / _METRICS_LOCK
 # 目的：性能优化不能只靠"感觉快了"，需要一个可查询的客观口径。
 # 只记录两两/全库查重的耗时分位与次数，不记录任何文档内容。
 _START_TS = time.time()
@@ -169,6 +193,8 @@ def metrics_snapshot():
 
 
 # ── 题库大全：存储路径与题目归一化正则 ─────────────────────────────────────
+#    用途：定义题库文件与上传目录路径，及题目行的编号/引导词/标点归一化正则
+#    包含：QUESTION_BANK_FILE / QUESTION_BANK_DIR / _QB_NUM_PREFIX / _QB_FILLER / _QB_PUNCT
 QUESTION_BANK_DIR = os.path.join(settings.BASE_DIR, "media", "question_bank")
 QUESTION_BANK_FILE = os.path.join(settings.BASE_DIR, "config", "question_bank", "question_bank.json")
 
@@ -182,6 +208,8 @@ _QB_PUNCT = re.compile(r"[\.。，,、；;：:！!？?\s（）()\[\]【】\"'“
 
 
 # ── import * 导出清单：业务模块通过 from .common import * 获得下列全部名字 ─────────────
+#    用途：声明 from .common import * 可见的全部符号（业务模块统一从公共层取依赖）
+#    包含：__all__（约 104 项）
 __all__ = [
     "A4",
     "Announcement",
@@ -298,6 +326,8 @@ __all__ = [
 
 
 # ── 〇、北京时间工具（USE_TZ=True 时数据库按 UTC 存储，统一在输出层转北京时间） ─────────────
+#    用途：数据库按 UTC 存储，输出层统一转换为北京时间字符串
+#    包含：local_str / now_local
 def local_str(dt, fmt="%Y-%m-%d %H:%M:%S"):
     """把数据库时间字段（USE_TZ=True 时为 UTC）格式化为北京时间字符串；空值返回空串。"""
     if not dt:
@@ -317,6 +347,8 @@ def now_local():
 
 
 # ── 一、视图模式与读权限工具 ────────────────────────────────────────────────────
+#    用途：区分"全部/我的"视图模式，为各查询集叠加教师全局可见 / 学生仅本人可见的权限过滤，并解析 JSON 请求体与记录 ID 列表
+#    包含：get_view_mode / filter_by_user / manage_documents / visible_documents / _load_json_body / extract_record_ids
 
 
 def get_view_mode(request):
@@ -394,6 +426,8 @@ def extract_record_ids(request):
 
 
 # ── 二、相似度等级判定 ───────────────────────────────────────────────────────
+#    用途：按当前用户的阈值配置把 0~1 融合相似度转换为高度/轻度/基本/低相似四档等级
+#    包含：get_level_by_threshold
 
 
 def get_level_by_threshold(sim_score, user_id=None):
@@ -410,6 +444,8 @@ def get_level_by_threshold(sim_score, user_id=None):
 
 
 # ── 三、词表加载与文本编码 ─────────────────────────────────────────────────────
+#    用途：加载 word2id 词表 JSON，为推理与训练提供文本到词索引序列的编码能力
+#    包含：load_vocab
 
 
 def load_vocab(path=None):
@@ -435,6 +471,8 @@ def load_vocab(path=None):
 # 内部的 to_padded 完成，二者逻辑同源（分词→查词表→UNK→截断/补零）。
 
 # ── 四、TextCNN 模型加载与特征推理 ─────────────────────────────────────────────
+#    用途：按 active_model.json 指针加载线上权重与匹配词表，把文本批量编码为语义特征向量；含双重检查锁的线程安全模型装载与失败回落机制
+#    包含：_load_vocab_for_checkpoint / get_active_model_path / load_model / ensure_model / extract_feature
 
 
 def _load_vocab_for_checkpoint(checkpoint):
@@ -629,6 +667,8 @@ def extract_feature(text):
 
 
 # ── 五、模型信息查看 ────────────────────────────────────────────────────────
+#    用途：汇总当前模型文件名、大小、运行设备（GPU/CPU）、词表规模与架构等展示信息
+#    包含：get_model_info
 
 
 @login_required
@@ -671,6 +711,8 @@ def get_model_info(request):
 
 
 # ── 六、比对阈值读写 ────────────────────────────────────────────────────────
+#    用途：按用户隔离读写相似度阈值 JSON（config/threshold/），保存后查重即时按新阈值分级
+#    包含：_get_threshold_file / _load_threshold / _save_threshold / get_threshold / set_threshold
 
 
 # 阈值按用户隔离：config/threshold_<user_id>.json（不传 user_id 用全局阈值文件）
@@ -751,6 +793,8 @@ def set_threshold(request):
 
 
 # ── 七、题库读写与文本归一化 ────────────────────────────────────────────────────
+#    用途：题库 JSON 的按用户读写（config/question_bank/），以及题目行的归一化与向量化缓存
+#    包含：_get_qb_file / _load_question_bank / _save_question_bank / _qb_line_norm / _qb_norm_list
 
 
 def _get_qb_file(user_id=None):
@@ -858,6 +902,8 @@ def _normalize_match_line(line):
 
 
 # ── 八、题目遮蔽与定位（查重时排除题目） ──────────────────────────────────────────────
+#    用途：把作业文本中命中题库的题目行替换为等长空格，保留换行与字符位置，使题目文本不参与相似度计算且高亮只落在答案区
+#    包含：mask_question_lines
 
 
 def mask_question_lines(content, user_id=None):
@@ -946,6 +992,8 @@ def mask_question_lines(content, user_id=None):
 
 
 # ── 九、分词与重复片段提取 ─────────────────────────────────────────────────────
+#    用途：对两份文本分词切分并提取有效重复片段，供前端高亮与报告展示
+#    包含：seg_texts / get_repeat_segments
 
 
 def seg_texts(segments):
@@ -1013,6 +1061,8 @@ def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
 
 
 # ── 十、模型训练（异步子进程） ───────────────────────────────────────────────────
+#    用途：页面发起异步训练（子进程运行 train_v31.py），训练完成后按 dev acc 与线上权重择优，通过 active_model.json 指针热切换并支持失败回滚；含训练日志读取
+#    包含：train_status / _served_model_meta / _deploy_model / _write_active_pointer / _parse_filter_sizes / _build_train_tag / train_task / start_train_api / get_train_log
 
 
 def train_status(request):

@@ -13,6 +13,16 @@
    8. 静态文件与媒体文件
    9. 登录与会话配置
 """
+
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  一       全局密钥（.secret_key 文件 / 环境变量）
+#  二       调试模式与主机白名单
+#  三       应用注册与中间件（含 WhiteNoise、X-Frame）
+#  四       数据库（SQLite + WAL）
+#  五       密码校验与会话
+#  六       静态文件与媒体（WhiteNoise / collectstatic）
+#  七       日志（RotatingFileHandler）
+# ═════════════════════════════════════════════════════════════
 import os
 from pathlib import Path
 
@@ -42,11 +52,17 @@ def _load_secret_key():
     return key
 
 
+# ── 全局密钥 ────────────────────────────────────────────────────────
+#    用途：加载 Django SECRET_KEY：优先环境变量 DJANGO_SECRET_KEY，否则读根目录 .secret_key 文件
+#    包含：密钥加载逻辑
 SECRET_KEY = _load_secret_key()
 
 # 调试模式：由环境变量 DJANGO_DEBUG 控制，缺省为开启（便于本机演示与排错）。
 # 部署到对外环境前须设为 0，并同步配置静态文件服务（DEBUG=False 时 Django
 # 不再自动代理 /static/，需由 Nginx 或 WhiteNoise 提供），以及自定义 404/500 页面。
+# ── 调试模式与主机白名单 ────────────────────────────────────────────────────────
+#    用途：DEBUG 开关与 ALLOWED_HOSTS 白名单（环境变量 DJANGO_ALLOWED_HOSTS 可覆盖默认 4 主机）
+#    包含：DEBUG / ALLOWED_HOSTS
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
 # 允许访问的主机（含本机与内网地址；对外部署时应改为具体域名）
@@ -56,6 +72,9 @@ ALLOWED_HOSTS = os.environ.get(
 ).split(",")
 
 # 已安装应用
+# ── 应用注册与中间件 ────────────────────────────────────────────────────────
+#    用途：注册 Django 应用与中间件链（含 WhiteNoise 静态压缩、X-Frame 点击劫持防护）
+#    包含：INSTALLED_APPS / MIDDLEWARE
 INSTALLED_APPS = [
     'django.contrib.admin',       # Django管理后台
     'django.contrib.auth',        # 用户认证系统
@@ -104,6 +123,9 @@ TEMPLATES = [
 WSGI_APPLICATION = 'txtcnn.wsgi.application'
 
 # 数据库配置：使用SQLite（轻量级文件数据库，无需额外安装）
+# ── 数据库 ────────────────────────────────────────────────────────
+#    用途：SQLite 单文件数据库（db.sqlite3）；WAL 并行读写由 apps.py 信号启用
+#    包含：DATABASES
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -114,6 +136,9 @@ DATABASES = {
 }
 
 # 密码验证规则
+# ── 密码校验与会话 ────────────────────────────────────────────────────────
+#    用途：Django 密码强度校验器与浏览器关闭即失效的会话策略
+#    包含：AUTH_PASSWORD_VALIDATORS / SESSION_*
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},  # 不能与用户信息太相似
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},            # 最小长度
@@ -128,6 +153,9 @@ USE_I18N = True              # 启用国际化
 USE_TZ = True                # 启用时区感知
 
 # 静态文件配置（CSS/JS/图片等）
+# ── 静态文件与媒体 ────────────────────────────────────────────────────────
+#    用途：静态文件目录（含训练曲线 train/train_logs）、collectstatic 输出目录与 WhiteNoise 存储
+#    包含：STATIC_* / MEDIA_*
 STATIC_URL = '/static/'
 # 说明：只把训练曲线图所在的 train_logs 子目录暴露为静态资源。
 # 此前误将整个 train/ 目录注册进来，导致 collectstatic 把训练脚本与训练日志

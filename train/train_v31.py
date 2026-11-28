@@ -13,6 +13,14 @@
   python train_v31.py --epochs 30 --tag full
   python train_v31.py --no-single --no-avgpool --no-norm --loss mse --tag a0   # 复现 v2
 """
+
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  一       产物生命周期（30 天清理 / 巡检 / 按次归档）
+#  二       数据与预处理（清洗 / 分词器 / LCQMC 读取）
+#  三       词向量与词表构建（Word2Vec / word2id / 编码）
+#  四       评估与曲线（dev 评估 / 参数解析 / 曲线绘制）
+#  五       主流程 main()（训练循环 / 择优上线 / 日志落盘）
+# ═════════════════════════════════════════════════════════════
 import os, sys, json, time, argparse, re, shutil
 from datetime import datetime
 import torch
@@ -34,6 +42,9 @@ RUNS_DIR = os.path.join(BASE_DIR, "train", "train_runs")
 RUN_KEEP_DAYS = 30
 
 
+# ── 一、产物生命周期 ────────────────────────────────────────────────────────
+#    用途：用途：训练产物按次归档后保留 30 天，过期清理；inspect_old_runs 只巡检上报，archive_run 执行归档
+#    包含：包含：cleanup_old_runs / inspect_old_runs / archive_run
 def cleanup_old_runs(keep_days=RUN_KEEP_DAYS):
     """删除超过 keep_days 天的训练归档目录（按目录修改时间）。
 
@@ -127,6 +138,9 @@ if os.path.exists(_sp):
         STOPWORDS = {ln.strip() for ln in f if ln.strip()}
 
 
+# ── 二、数据与预处理 ────────────────────────────────────────────────────────
+#    用途：用途：文本清洗、jieba 分词器构建（可去单字词/加停用词）、LCQMC 数据集读取
+#    包含：包含：clean_text / make_tokenizer / read_lcqmc
 def clean_text(text):
     """与 text_preprocess.clean_text 逐字一致"""
     text = re.sub(r"[^\u4e00-\u9fa5a-zA-Z0-9]", " ", text)
@@ -155,6 +169,9 @@ def read_lcqmc(path):
     return out
 
 
+# ── 三、词向量与词表构建 ────────────────────────────────────────────────────────
+#    用途：用途：Skip-gram 训练 Word2Vec 词向量、按词频构建词表与预训练嵌入矩阵、全量编码
+#    包含：包含：build_w2v / build_vocab / encode_all
 def build_w2v(tok, path):
     if os.path.exists(path):
         print(f"[Word2Vec] 加载缓存 {os.path.basename(path)}")
@@ -203,6 +220,9 @@ def encode_all(pairs, tok, w2i):
     return TensorDataset(A, B, Y)
 
 
+# ── 四、评估与曲线 ────────────────────────────────────────────────────────
+#    用途：用途：验证集评估（准确率/损失）、卷积核参数解析、训练曲线绘制
+#    包含：包含：evaluate / parse_filters / draw_curves
 def evaluate(model, loader, loss_kind="bce"):
     """返回 (验证集准确率, 验证集平均损失)。损失口径与训练一致。"""
     model.eval(); corr = tot = 0; total_loss = 0.0
@@ -258,6 +278,9 @@ def draw_curves(log, tag):
     print(f"[Curve] {out}")
 
 
+# ── 五、主流程 ────────────────────────────────────────────────────────
+#    用途：用途：训练主循环——数据准备、模型构建、逐轮训练评估、best 权重保存与日志落盘
+#    包含：包含：main
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=30)

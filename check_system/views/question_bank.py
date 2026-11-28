@@ -4,6 +4,15 @@
 依赖：from .common import *（模型、工具函数、第三方库均由公共层提供）
 """
 
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  一       题库列表（含作者列与字数统计）
+#  二       上传题库文件（解析为题目行，同名不覆盖）
+#  三       手动录入题库
+#  四       删除题库（含物理文件清理）
+#  五       编辑题库（名称与题目内容）
+#  六       预览题库内容
+# ═════════════════════════════════════════════════════════════
+
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
 import logging
@@ -12,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 
 # ── 一、题库列表 ────────────────────────────────────────────────────────
+#    用途：用途：返回当前教师的题库列表，含作者（上传账号名）、来源、字数、时间
+#    包含：包含：get_question_bank
 @login_required
 def get_question_bank(request):
     """获取题库列表API"""
@@ -34,6 +45,8 @@ def get_question_bank(request):
 
 
 # ── 二、上传题库文件 ──────────────────────────────────────────────────────
+#    用途：用途：上传题库文档并解析为题目行入库；同名源文件不覆盖（自动加序号），解析失败清理残留
+#    包含：包含：upload_question_bank
 @login_required
 def upload_question_bank(request):
     """上传题库文档API：接收文件，提取文本，加入题库"""
@@ -85,6 +98,8 @@ def upload_question_bank(request):
 
 
 # ── 三、手动录入题库 ──────────────────────────────────────────────────────
+#    用途：用途：手工粘贴题目内容（一行一题）建立题库条目
+#    包含：包含：add_question_bank
 @login_required
 def add_question_bank_text(request):
     """手动录入题库API：文本框输入题目内容，直接加入题库"""
@@ -114,6 +129,8 @@ def add_question_bank_text(request):
 
 
 # ── 四、删除题库 ────────────────────────────────────────────────────────
+#    用途：用途：删除题库条目并清理对应的物理源文件
+#    包含：包含：delete_question_bank
 @login_required
 def delete_question_bank(request):
     """删除题库条目API"""
@@ -158,6 +175,8 @@ def delete_question_bank(request):
 
 
 # ── 五、编辑题库 ────────────────────────────────────────────────────────
+#    用途：用途：修改题库名称与题目内容
+#    包含：包含：update_question_bank
 @login_required
 def update_question_bank(request):
     """编辑题库API：修改题库名称和内容"""
@@ -204,6 +223,8 @@ def update_question_bank(request):
 
 
 # ── 六、预览题库 ────────────────────────────────────────────────────────
+#    用途：用途：查看题库条目的完整题目内容
+#    包含：包含：preview_question_bank
 @login_required
 def preview_question_bank(request):
     """预览题库内容API"""

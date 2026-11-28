@@ -4,6 +4,13 @@
 依赖：from .common import *（模型、工具函数、第三方库均由公共层提供）
 """
 
+# ═════════════════════ 本文件功能区块总览 ═════════════════════
+#  一       PDF 中文字体与样式工具（ReportLab）
+#  二       PDF 查重报告（汇总表 + 原文对照高亮）
+#  三       Word 查重报告（python-docx）
+#  四       批量导出选中记录 PDF
+# ═════════════════════════════════════════════════════════════
+
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
 import html
@@ -15,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 
 # ── 一、PDF 中文字体与样式工具 ───────────────────────────────────────────────
+#    用途：用途：注册黑体字体并定义 ReportLab 段落样式，供 PDF 报告统一排版
+#    包含：包含：字体注册 / 样式常量
 def _register_chinese_font():
     """注册中文字体，返回字体名"""
     font_name = "SimHei"
@@ -102,6 +111,8 @@ def _get_heading_style(font_name):
 
 
 # ── 二、PDF 查重报告 ────────────────────────────────────────────────────
+#    用途：用途：生成单条记录的 PDF 查重报告——汇总表 + 两份原文的重复片段对照高亮
+#    包含：包含：_render_pdf_report / export_pdf
 def _render_pdf_report(records, request, title_text, filename):
     """按统一版式生成 PDF 查重报告（供「全部记录」与「选中记录」两个入口共用）。
 
@@ -243,6 +254,8 @@ def export_pdf_report(request):
 
 
 # ── 三、Word 查重报告 ───────────────────────────────────────────────────
+#    用途：用途：用 python-docx 生成 Word 版查重报告
+#    包含：包含：export_word
 @login_required
 def export_word_report(request):
     """导出查重报告为Word格式"""
@@ -309,6 +322,8 @@ def export_word_report(request):
 
 
 # ── 四、批量导出选中记录 PDF ────────────────────────────────────────────────
+#    用途：用途：按勾选的记录 ID 列表批量导出 PDF 报告
+#    包含：包含：export_selected_pdf
 @login_required
 def export_selected_pdf(request):
     """批量导出选中记录的PDF查重报告
