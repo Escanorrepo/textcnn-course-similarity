@@ -103,6 +103,8 @@ class Document(models.Model):
     class Meta:
         """元数据：默认按排序序号升序、上传时间降序排列"""
         ordering = ["sort_order", "-upload_time"]
+        # 上传时的同名检查按 filename 精确查询，加索引避免数据量增长后全表扫描
+        indexes = [models.Index(fields=["filename"], name="idx_document_filename")]
 
     # __str__：显示文档的文件名
     def __str__(self):
@@ -137,6 +139,8 @@ class DetectRecord(models.Model):
     class Meta:
         """元数据：默认按检测时间降序排列"""
         ordering = ["-detect_time"]
+        # 趋势图按 detect_time 做日期范围查询，加索引避免数据量增长后全表扫描
+        indexes = [models.Index(fields=["detect_time"], name="idx_detect_time")]
 
     # __str__：显示“文档1 VS 文档2”
     def __str__(self):

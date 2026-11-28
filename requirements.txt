@@ -1,0 +1,28 @@
+# 课程作业文本相似度检测系统 — Python 依赖
+# 由本机隔离环境（D:\TxtCNN\.venv）实测版本锁定，安装：pip install -r requirements.txt
+# 说明：torch 的 CUDA 版本（+cu118）按本机暗影精灵6 Pro显卡环境锁定；
+#       无 NVIDIA GPU 的环境可改装 CPU 版 torch（pip install torch==2.1.2）。
+
+# 核心框架与部署
+Django==5.2.16
+whitenoise==6.12.0
+
+# 深度学习与数值计算
+torch==2.1.2+cu118
+numpy==1.26.4
+scipy==1.15.3
+
+# 文本处理与特征
+jieba==0.42.1
+gensim==4.4.0
+
+# 文档解析与报告生成
+python-docx==1.2.0
+PyMuPDF==1.28.0
+reportlab==5.0.0
+Pillow==12.3.0
+
+# 绘图与 HTTP 客户端（实验/测试脚本用）
+matplotlib==3.10.9
+pandas==2.3.3
+requests==2.34.2

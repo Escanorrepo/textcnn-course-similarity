@@ -149,12 +149,21 @@ def get_docs(request):
 
 @login_required
 def preview_doc(request):
-    """预览文档内容API：返回文档原始文本"""
+    """预览文档内容API：返回文档原始文本
+
+    超长文档（>5 万字）截断返回并附 truncated 标记，避免前端一次性渲染
+    数十万字导致卡顿；正常课程作业（数千字）返回全文，行为不变。
+    """
+    PREVIEW_MAX_CHARS = 50000
     if request.method == "POST":
         doc_id = request.POST.get("doc_id")
         try:
             doc = visible_documents(request, Document.objects.filter(is_deleted=False)).get(id=doc_id)  # 允许预览公开文档(排除已删)
-            return JsonResponse({"code": 200, "text": doc.raw_content})
+            raw = doc.raw_content or ""
+            if len(raw) > PREVIEW_MAX_CHARS:
+                return JsonResponse({"code": 200, "text": raw[:PREVIEW_MAX_CHARS],
+                                     "truncated": True, "total_chars": len(raw)})
+            return JsonResponse({"code": 200, "text": raw})
         except Document.DoesNotExist:
             return JsonResponse({"code": 400, "msg": "文档不存在"})
         except Exception as e:

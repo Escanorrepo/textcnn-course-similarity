@@ -20,7 +20,7 @@
     <title>基于TxtCNN的课程作业文本相似度检测系统</title>
     <!-- 外部依赖：jQuery（DOM操作/Ajax）、Chart.js（数据可视化图表） -->
     <script src="/static/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" onerror="var s=document.createElement('script');s.src='/static/chart.umd.min.js';document.head.appendChild(s);"></script>
     <!-- ==================== 全局CSS样式（黑白极简主题） ==================== -->
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft Yahei", sans-serif; }
@@ -2070,6 +2070,20 @@
             }
         }
     });
+    // 统一请求兜底：网络失败/500 时给出可读提示（4xx 不重试、5xx 由用户手动重试），
+    // 避免 49 处请求各自的 error 缺失导致"点了没反应"。各调用点已有的 error 分支优先。
+    $(document).ajaxError(function(event, xhr, settings, thrownError){
+        if(xhr.status === 0 || xhr.status >= 500){
+            showToast("请求失败（HTTP " + (xhr.status || "离线") + "），请检查网络或稍后重试", true);
+        }
+    });
+    // 写操作统一响应检查：code!==200 时弹提示并返回 false；
+    // 调用点写法：if(!checkWrite(res)) return; 成功分支保持原样不动
+    window.checkWrite = function(res, fallbackMsg){
+        if(res && res.code === 200) return true;
+        showToast((res && res.msg) || fallbackMsg || "操作失败，请重试", true);
+        return false;
+    };
     let docList = [];
     // 提示函数（替代alert）：右下角弹出，带进出动画，成功/错误/警告三种样式
     window.showToast = function(msg, type){
@@ -2393,9 +2407,11 @@
     let trainDotTimer = null;
     let trainPollTimeout = null;
     const TRAIN_POLL_DELAY = 10000;
+    let trainPollFails = 0;  // 训练状态轮询连续失败次数（退避与上限用）
     window.startModelTrain = function(){
         if(trainDotTimer) clearInterval(trainDotTimer);
         if(trainPollTimeout) clearTimeout(trainPollTimeout);
+        trainPollFails = 0;
         let dotNum = 0;
         $("#startTrainBtn").prop("disabled", true);
         $("#showCurveBtn").prop("disabled", true);
@@ -2428,7 +2444,11 @@
         });
     }
     function pollTrainStatus(){
+        // 轮询退避：连续失败时按 1x/2x/4x/8x 拉长间隔，最多 5 次后停止，
+        // 避免后端异常或页面隐藏后无限空转；成功一次即重置计数
+        var delay = TRAIN_POLL_DELAY;
         $.get('/api/train/status', function(res){
+            trainPollFails = 0;
             if(res.finished === true){
                 clearInterval(trainDotTimer);
                 trainDotTimer = null;
@@ -2449,9 +2469,19 @@
             } else {
                 $("#showCurveBtn").prop("disabled", true);
             }
-            trainPollTimeout = setTimeout(pollTrainStatus, TRAIN_POLL_DELAY);
+            trainPollTimeout = setTimeout(pollTrainStatus, delay);
         }).fail(function(){
-            trainPollTimeout = setTimeout(pollTrainStatus, TRAIN_POLL_DELAY);
+            trainPollFails++;
+            if(trainPollFails > 5){
+                clearInterval(trainDotTimer);
+                trainDotTimer = null;
+                $("#startTrainBtn").prop("disabled", false).html('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> 启动模型训练');
+                $("#showCurveBtn").prop("disabled", false);
+                $("#trainStatus").hide();
+                showToast("训练状态查询持续失败，请手动刷新页面确认训练进度", true);
+                return;
+            }
+            trainPollTimeout = setTimeout(pollTrainStatus, delay * Math.pow(2, trainPollFails - 1));
         });
     }
     window.showTrainCurve = function(){
@@ -2849,11 +2879,20 @@
 
     // 加载概览数据
     window.loadOverview = function(){
-        // 等待Chart.js加载完成
+        // 等待Chart.js加载完成（CDN 失败时 onerror 自动切本地副本），
+        // 最多等待 8 秒后跳过图表区，避免库彻底加载失败时无限自旋
         if(typeof Chart === 'undefined'){
+            if(!window._chartWaitCount) window._chartWaitCount = 0;
+            window._chartWaitCount++;
+            if(window._chartWaitCount > 40){
+                window._chartWaitCount = 0;
+                showToast("图表组件加载失败，页面其余功能不受影响", true);
+                return;
+            }
             setTimeout(function(){ loadOverview(); }, 200);
             return;
         }
+        window._chartWaitCount = 0;
         // 欢迎语和日期（含动态时钟）
         let now = new Date();
         let weekDays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
@@ -3219,10 +3258,9 @@
         let newName = document.getElementById("renameInput").value.trim();
         if(!newName){ return; }
         $.post("/api/rename_doc/", {doc_id: renameDocId, new_name: newName}, res=>{
-            if(res.code==200){
-                closeRenameModal();
-                loadDocList();
-            }
+            if(!checkWrite(res, "重命名失败")) return;
+            closeRenameModal();
+            loadDocList();
         });
     }
 
@@ -3324,9 +3362,8 @@
     // 比对记录收藏
     window.toggleFavorite = function(recordId){
         $.post("/api/toggle_favorite/", {record_id: recordId}, res=>{
-            if(res.code==200){
-                loadRecords();
-            }
+            if(!checkWrite(res, "收藏操作失败")) return;
+            loadRecords();
         });
     }
 
@@ -3466,6 +3503,7 @@
         data: { doc_id: id },
         success: function(res) {
             if (res.code === 200) {
+                if(!checkWrite(res, "预览失败，请重试")) return;
                 let text = res.text || "文档内容为空";
                 let lines = text.split("\n");
                 let wordCount = text.replace(/\s/g, "").length;
@@ -3496,6 +3534,7 @@
             data: { doc_id: id },
             success: function(res) {
                 if (res.code === 200) {
+                    if(!checkWrite(res, "预览失败，请重试")) return;
                     let text = res.text || "文档内容为空";
                     let lines = text.split("\n");
                     let wordCount = text.replace(/\s/g, "").length;
@@ -3575,6 +3614,7 @@
             data: { doc_id: id },
             success: function(res) {
                 if (res.code === 200) {
+                    if(!checkWrite(res, "预览失败，请重试")) return;
                     let text = res.text || "";
                     let modalHtml = `
                         <div class="modal-mask" id="editDocModal" style="display:flex;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
@@ -4058,6 +4098,10 @@
                 type: "POST",
                 contentType: "application/json",
                 data: JSON.stringify({ids: ids}),
+                success: function(res){
+                    if(!checkWrite(res, "排序保存失败，刷新后将恢复原顺序")) return;
+                }
+                // 网络异常由全局 ajaxError 兜底提示
             });
         }
     }
@@ -4528,12 +4572,11 @@
         let name = rec ? `${escapeHtml(rec.doc1)} vs ${escapeHtml(rec.doc2)}` : "该比对记录";
         showConfirm("删除记录", `确定要删除「${name}」的比对记录吗？删除后不可恢复。`, function(){
             $.post("/api/delete_record/", {record_id:id}, r=>{
-                if(r.code==200){
+                if(!checkWrite(r, "删除记录失败")) return;
                     loadRecords();
                     loadTrendChart();
                     loadStats();
                     showToast("删除成功");
-                }
             });
         });
     }
