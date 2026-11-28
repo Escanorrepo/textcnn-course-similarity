@@ -17,6 +17,7 @@
 输出：
   控制台报告 + mask_result.json（存证文件）
 """
+# 论文支撑：题库题干屏蔽机制验证（4.3 节题目屏蔽设计）
 
 import os
 import sys

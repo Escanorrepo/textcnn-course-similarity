@@ -17,6 +17,7 @@ V3.1 三卷积核对照实验（独立实验脚本，不修改系统源码）
     python experiments/v31_kernel_compare/train_v31_compare.py \
         --filter 2 --tag exp_k2 --epochs 30 --lr 0.001 --seed 42 --patience 30
 """
+# 论文产出：卷积核 [2]/[2,3]/[2,3,4] 对照实验（表 5-5：74.96% / 76.88% / 77.53%）
 import argparse
 import json
 import random

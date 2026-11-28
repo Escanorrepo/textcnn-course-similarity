@@ -4,6 +4,7 @@
 只读现有模型与现有标注集，不修改线上代码和权重。
 输出：同目录 paper_eval.json
 """
+# 论文产出：论文数据表复算脚本（表 5-8 / 5-9 等数字复核工具）
 import os, sys, json, time
 import numpy as np
 import torch

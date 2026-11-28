@@ -8,6 +8,7 @@
   · 置信区间采用「按文档重采样」的 Bootstrap（1000 次），而非按样本对重采样：
     同一份作业会出现在多个对子中，对子之间并不独立，按对重采样会低估方差。
 """
+# 论文产出：McNemar 显著性检验与 Bootstrap 置信区间（表 5-10：p=1.000 / p=0.625 等）
 import os, sys, json
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

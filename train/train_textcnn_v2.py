@@ -24,6 +24,7 @@
   本脚本仅最大池化、且训练时丢弃单字词，与 v3.1 结构不同，
   其产出权重对应 checkpoint 的 arch=v2，由线上按 v2 架构加载。
 """
+# 论文支撑：v2 版本训练脚本（第 4 章模型迭代演进对照）
 import os
 import sys
 import json

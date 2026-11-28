@@ -4,6 +4,7 @@
 用途：判断语义分支是否为融合提供"独立信息"。若与 TF-IDF 高度相关（r>0.9），
 则融合增益有限；若相关性中等（0.5~0.8），则说明二者捕捉不同信号，融合有价值。
 """
+# 论文产出：AUC 报告 auc_report.json（融合 AUC 0.9825，表 5-9 判别力对比）
 import os, sys, json
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

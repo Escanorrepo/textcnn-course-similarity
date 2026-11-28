@@ -14,6 +14,7 @@
 理由：局部"是否 40 字连续"与系统"整体相似度"不同口径，直接对比会导致
       系统漏判被判错。用复制比后，标注与检测同尺度，指标才有意义。
 """
+# 论文产出：域内标注集 label_v2_G_云计算.json（465 对，5.1 节课程作业域内测试集构建）
 import os, sys, json, re
 from collections import Counter
 

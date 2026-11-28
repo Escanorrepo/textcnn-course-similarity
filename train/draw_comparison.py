@@ -14,6 +14,7 @@
 输出路径：train/train_logs/kernel_comparison.png
 用法：python train/draw_comparison.py
 """
+# 论文产出：多版本训练对比曲线绘制（第 5 章版本对比图）
 import json
 import os
 

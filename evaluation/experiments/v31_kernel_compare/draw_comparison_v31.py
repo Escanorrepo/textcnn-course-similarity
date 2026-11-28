@@ -15,6 +15,7 @@ V3.1 三卷积核对照实验绘图（独立脚本）
 用法：
     python experiments/v31_kernel_compare/draw_comparison_v31.py
 """
+# 论文产出：图 5-1 / 图 5-2 训练对比曲线绘制
 import csv
 import json
 from pathlib import Path

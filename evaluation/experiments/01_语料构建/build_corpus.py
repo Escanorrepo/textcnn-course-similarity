@@ -2,6 +2,7 @@
 """批量提取作业域数据文本，按批次分组，统计有效性。
 输出：../00_评测数据/domain_corpus.json（供后续标注与评测使用）
 """
+# 论文产出：域内语料 domain_corpus.json（第 5 章域内实验的数据基础）
 import os, sys, json, time
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

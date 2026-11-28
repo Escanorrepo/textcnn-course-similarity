@@ -8,6 +8,7 @@
 
 对比 POS=0.20 与 0.25 两档，选正样本量充足且标签干净的一档作为最终口径。
 """
+# 论文产出：域内主结果 final_eval.json（Acc 99.54% / F1 97.43%，第 5 章域内评测）
 import os, sys, json
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

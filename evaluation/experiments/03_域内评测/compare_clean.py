@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """在重标后的干净口径（抄袭≥25% / 独立<10%）下，横向对比各权重组合。"""
+# 论文产出：融合权重组合对比数据（第 5 章融合权重选择实验，0.45/0.40/0.15 等口径）
 import os, sys, json
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

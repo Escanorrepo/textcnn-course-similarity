@@ -14,6 +14,7 @@
     正样本仅 39 个，均分 5 折后每折约 8 个，单折指标方差大；
     因此以「5 折合并混淆矩阵」为主指标，「各折均值±标准差」为辅。
 """
+# 论文支撑：按文档分组 5 折交叉验证（权重/阈值标定与指标评测分离）
 import os, sys, json, random
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

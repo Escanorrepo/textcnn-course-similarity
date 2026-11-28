@@ -5,6 +5,7 @@
 运行：.venv\\Scripts\\python.exe tools\\09_运维维护\\一致性自检.py
 返回码 0=全部通过，1=存在不一致。
 """
+# 论文支撑：跨层一致性自检（常量 / 权重元数据 / 训练脚本 / 页面文案对账）
 import os
 import re
 import sys

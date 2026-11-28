@@ -4,6 +4,7 @@
 若语义分支对「原文-改写」「原文-无关」给出的余弦相近，说明模型只识别"同主题"，
 无法识别"同语义"，则改写样本实验不可行（B 路线失效），需转 A。
 """
+# 论文支撑：TextCNN 区分「改写文本/原文」的可行性验证（第 5 章语义改写识别讨论）
 import os, sys, json
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

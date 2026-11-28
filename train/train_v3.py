@@ -28,6 +28,7 @@ v3 改动：
   已知问题（本次已修）：产出的 checkpoint 未写 arch/vocab_file 字段，
   线上 load_model 会按 v2 架构构建网络导致权重形状不匹配而加载失败。
 """
+# 论文支撑：v3 版本训练脚本（第 4 章模型迭代演进对照）
 import os, sys, json, time, argparse
 import torch
 import torch.nn as nn

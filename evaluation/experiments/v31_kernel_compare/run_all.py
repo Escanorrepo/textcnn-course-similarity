@@ -8,6 +8,7 @@ V3.1 三卷积核对照实验一键执行器（独立脚本）
 用法：
     python experiments/v31_kernel_compare/run_all.py
 """
+# 用途：一键串跑三组卷积核对照实验（数据准备→训练→汇总）
 import os
 import subprocess
 import sys

@@ -6,6 +6,7 @@
     这样得到的指标才与线上系统、论文描述一致。
     同时保留「折内搜索最优权重」作为上界参照。
 """
+# 论文产出：固定权重 5 折交叉验证（Acc 99.37%±1.26，第 5 章泛化性验证）
 import os, sys, json, random
 sys.path.insert(0, r"D:\TxtCNN")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "txtcnn.settings")

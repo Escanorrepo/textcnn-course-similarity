@@ -11,6 +11,7 @@
 
 运行环境：独立虚拟环境 .venv_sbert（不含 Django 依赖，避免污染主环境）
 """
+# 论文产出：Sentence-BERT 外部基线（437 对 AUC 0.887，表 5-9 外部基线对比）
 import os, sys, json, time, statistics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
