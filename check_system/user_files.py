@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+"""
+模块：user_files.py
+功能：账号删除时联动清理其磁盘附属文件（根治孤儿文件问题）
+
+背景：用户关联数据在数据库中靠 Django ORM 的 CASCADE 级联删除，但阈值 JSON、
+题库 JSON、题库目录、文档原件都是磁盘文件，与数据库无外键关系，CASCADE 管不到。
+通过 pre_delete(User) 信号统一拦截所有删除路径（页面 API、运维脚本、Django admin），
+在数据库记录被删之前清理文件。
+
+清理范围（严格按用户 ID 拼精确路径，绝不使用通配符）：
+  config/threshold_<id>.json 与 .bak、config/question_bank_<id>.json、
+  media/question_bank/user_<id>/ 题库目录、该用户文档的 filepath 物理文件。
+删除前先整体备份到 D:\workbuddybak\账号清理\<用户名>\，失败只告警不中断删除。
+"""
+import os
+import shutil
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def cleanup_user_files(user_id, username):
+    """删除账号前备份并清理其磁盘附属文件，返回已清理项数量。"""
+    backup_dir = os.path.join("D:\\", "workbuddybak", "账号清理",
+                              username or f"uid_{user_id}")
+    cleaned = []
+    try:
+        os.makedirs(backup_dir, exist_ok=True)
+    except Exception as e:
+        logger.warning("账号文件清理：备份目录创建失败 %s: %s", backup_dir, e)
+
+    def _remove_file(path):
+        if not path or not os.path.isfile(path):
+            return
+        try:
+            if os.path.isdir(backup_dir):
+                shutil.copy2(path, os.path.join(backup_dir, os.path.basename(path)))
+            os.remove(path)
+            cleaned.append(os.path.basename(path))
+        except Exception as e:
+            logger.warning("账号文件清理失败 %s: %s", path, e)
+
+    from django.conf import settings
+    # 文档原件：pre_delete 阶段关联 Document 记录还在，能取到 filepath
+    from check_system.models import Document
+    for doc in Document.objects.filter(user_id=user_id).exclude(filepath=""):
+        _remove_file(doc.filepath)
+
+    # 阈值与题库 JSON（精确文件名，与 common.py 的路径规则一致）
+    _remove_file(os.path.join(settings.BASE_DIR, "config", f"threshold_{user_id}.json"))
+    _remove_file(os.path.join(settings.BASE_DIR, "config", f"threshold_{user_id}.json.bak"))
+    _remove_file(os.path.join(settings.BASE_DIR, "config", f"question_bank_{user_id}.json"))
+
+    # 题库上传目录
+    qb_dir = os.path.join(settings.BASE_DIR, "media", "question_bank", f"user_{user_id}")
+    if os.path.isdir(qb_dir):
+        try:
+            if os.path.isdir(backup_dir):
+                shutil.copytree(qb_dir, os.path.join(backup_dir, "题库文件"), dirs_exist_ok=True)
+            shutil.rmtree(qb_dir)
+            cleaned.append("题库目录")
+        except Exception as e:
+            logger.warning("题库目录清理失败 %s: %s", qb_dir, e)
+
+    if cleaned:
+        logger.info("账号 %s 文件清理完成：%d 项，备份于 %s", username, len(cleaned), backup_dir)
+    return len(cleaned)
+
+
+def register_user_cleanup_signal():
+    """注册 pre_delete(User) 信号：任何路径删除账号都会清理其磁盘文件。"""
+    from django.db.models.signals import pre_delete
+    from django.contrib.auth.models import User
+    from django.dispatch import receiver
+
+    @receiver(pre_delete, sender=User, dispatch_uid="check_system.user_file_cleanup")
+    def _on_user_delete(sender, instance, **kwargs):
+        try:
+            cleanup_user_files(instance.id, instance.username)
+        except Exception as e:
+            # 清理失败不能阻断账号删除（DB 侧仍应正常完成）
+            logger.exception("账号 %s 文件清理异常（不影响账号删除）: %s",
+                             instance.username, e)

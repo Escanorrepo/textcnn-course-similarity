@@ -58,6 +58,10 @@ class CheckSystemConfig(AppConfig):
             print("❌ 未检测到训练好的模型，请进入训练页面完成训练")
         print("====================================\n")
 
+        # 注册账号删除的文件联动清理（pre_delete User，覆盖页面/脚本/admin 所有删除路径）
+        from check_system.user_files import register_user_cleanup_signal
+        register_user_cleanup_signal()
+
         # 数据库连接级优化：启用 WAL（读写可并行），避免并发查重时锁等待
         from django.db.backends.signals import connection_created
         connection_created.connect(_enable_sqlite_wal, dispatch_uid="check_system.sqlite_wal")

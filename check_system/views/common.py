@@ -222,6 +222,7 @@ __all__ = [
     "_QB_PUNCT",
     "_get_qb_file",
     "_get_question_bank_dir",
+    "_get_threshold_file",
     "_load_json_body",
     "_load_question_bank",
     "_normalize_match_line",

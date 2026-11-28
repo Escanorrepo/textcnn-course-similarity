@@ -187,9 +187,11 @@ def toggle_user_active(request):
 def delete_user(request):
     """最高权限（admin）注销（删除）用户账号及其全部关联数据。
 
-    说明：直接调用 User.delete()，利用 Django ORM 的外键 CASCADE 级联删除该用户
-    的个人资料(UserProfile)、文件夹(Folder)、文档(Document)、比对记录(DetectRecord)、
-    登录日志(LoginLog)与公告(Announcement)；操作日志用 admin 身份单独记录，保留审计。
+    数据库侧：User.delete() 借 ORM 外键 CASCADE 级联删除个人资料、文件夹、
+    文档记录、比对记录、登录日志与公告；操作日志用 admin 身份单独记录。
+    磁盘侧：pre_delete(User) 信号自动备份并清理该用户的文档原件、阈值 JSON、
+    题库 JSON 与题库目录——无论从本页面、运维脚本还是 Django admin 删除账号，
+    信号都会触发，无需本视图显式调用。
     """
     if not request.user.is_superuser:
         return JsonResponse({"code": 403, "msg": "仅最高权限账号可管理用户"})
@@ -205,9 +207,9 @@ def delete_user(request):
             return JsonResponse({"code": 400, "msg": "不能删除最高权限账号"})
         doc_count = Document.objects.filter(user=u).count()
         rec_count = DetectRecord.objects.filter(user=u).count()
-        op_detail = "注销用户：%s（其文档%d个、比对记录%d条已一并删除）" % (username, doc_count, rec_count)
-        # 删除用户：外键 CASCADE 自动级联清理其全部关联数据
+        # 删除用户：外键 CASCADE 自动级联清理其全部关联数据库记录
         u.delete()
+        op_detail = "注销用户：%s（其文档%d个、比对记录%d条及附属文件已一并删除）" % (username, doc_count, rec_count)
         OperationLog.objects.create(user=request.user, action="用户管理", detail=op_detail)
         return JsonResponse({"code": 200, "msg": "用户「%s」已注销" % username})
     except User.DoesNotExist:
