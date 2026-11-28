@@ -2389,24 +2389,6 @@
             }
         });
     }
-    // 独立阈值面板 - 保存阈值
-    function saveThreshold(){
-        var high = $("#thresholdHigh").val();
-        var mid = $("#thresholdMid").val();
-        var basic = $("#thresholdBasic").val();
-        if(!high || !mid || !basic){ showToast("阈值不能为空", true); return; }
-        if(parseFloat(high) <= parseFloat(mid) || parseFloat(mid) <= parseFloat(basic)){
-            showToast("阈值必须递减：高度相似 > 轻度相似 > 基本相似", true);
-            return;
-        }
-        $.post("/api/set_threshold/", {high: high, mid: mid, basic: basic}, function(res){
-            if(res.code === 200){
-                showToast("阈值设置成功");
-            } else {
-                showToast(res.msg || "设置失败", true);
-            }
-        });
-    }
     // 模型训练相关
     let trainDotTimer = null;
     let trainPollTimeout = null;
@@ -3247,16 +3229,23 @@
     window.closeThresholdModal = function(){
         document.getElementById("thresholdModal").style.display = "none";
     }
+    // saveThreshold 唯一实现（此前存在两处定义：带校验的 function 声明被此处
+    // 无校验的 window 赋值覆盖，导致倒挂阈值可提交到后端才被拒；现将校验合并至本实现）
     window.saveThreshold = function(){
         let high = document.getElementById("thresholdHigh").value;
         let mid = document.getElementById("thresholdMid").value;
         let basic = document.getElementById("thresholdBasic").value;
+        if(!high || !mid || !basic){ showToast("阈值不能为空", true); return; }
+        if(parseFloat(high) <= parseFloat(mid) || parseFloat(mid) <= parseFloat(basic)){
+            showToast("阈值必须递减：高度相似 > 轻度相似 > 基本相似", true);
+            return;
+        }
         $.post("/api/set_threshold/", {high: high, mid: mid, basic: basic}, res=>{
             if(res.code==200){
                 closeThresholdModal();
                 showToast("阈值设置成功，新查重将使用新阈值");
             } else {
-                showToast(res.msg || "设置失败");
+                showToast(res.msg || "设置失败", true);
             }
         });
     }
@@ -3491,7 +3480,7 @@
             }
         },
         error: function(xhr) {
-            $("#previewContent").text("请求失败，状态码：" + x.status);
+            $("#previewContent").text("请求失败，状态码：" + xhr.status);
         }
     });
 }
@@ -4369,6 +4358,13 @@
             contentType: "application/json",
             data: JSON.stringify({doc_id: docId, folder_id: folderId, exclude_question_bank: $("#batchExcludeQB").is(":checked")}),
             success: function(res){
+                // 业务失败（HTTP 200 + code!=400 以外的错误码）时给出提示并返回，
+                // 避免 res.data 未定义导致 forEach 抛错、结果区空白
+                if(res.code !== 200){
+                    $("#batchResult").html("");
+                    showToast(res.msg || "全库比对失败", true);
+                    return;
+                }
                 let html = `<h4>基准文档：${res.base_name}</h4><table><thead><tr><th>文档</th><th>相似度</th><th>抄袭等级</th></thead><tbody>`;
                 res.data.forEach(item=>{
                     let c = item.level=="高度相似"?"#f56c6c":item.level=="轻度相似"?"#e6a23c":"#67c23a";

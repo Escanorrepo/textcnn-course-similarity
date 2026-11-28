@@ -179,20 +179,24 @@ def detect_similarity(request):
 @csrf_exempt
 @login_required
 def batch_compare_all(request):
-    """全库比对API：将一份文档与文件夹内所有文档逐一比对"""
+    """全库比对API：将一份文档与文件夹内所有文档逐一比对
+
+    所有失败分支统一携带 data:[]：前端渲染 res.data 前虽已校验 code，
+    补齐字段可保证任何响应形态下前端取值安全（防御性契约）。
+    """
     if not ensure_model():
-        return JsonResponse({"code": 500, "msg": "暂无训练模型，请先完成模型训练！"})
+        return JsonResponse({"code": 500, "msg": "暂无训练模型，请先完成模型训练！", "data": []})
 
     if request.method == "POST":
         data = _load_json_body(request)
         doc_id = data.get("doc_id")
         folder_id = data.get("folder_id", "")
         if not doc_id:
-            return JsonResponse({"code": 400, "msg": "请选择要全库比对的基准文档"})
+            return JsonResponse({"code": 400, "msg": "请选择要全库比对的基准文档", "data": []})
         try:
             target = visible_documents(request, Document.objects.filter(is_deleted=False)).get(id=doc_id)  # 公开文档为基准(排除已删)
         except Document.DoesNotExist:
-            return JsonResponse({"code": 404, "msg": "基准文档不存在或无权访问（可能已被删除）"})
+            return JsonResponse({"code": 404, "msg": "基准文档不存在或无权访问（可能已被删除）", "data": []})
         all_docs = visible_documents(request, Document.objects.filter(is_deleted=False).exclude(id=doc_id))  # 逐一比对(排除已删)
         if folder_id and folder_id != "null" and folder_id != "":
             all_docs = all_docs.filter(folder_id=folder_id)
@@ -254,7 +258,7 @@ def batch_compare_all(request):
             "base_name": target.filename,
             "data": result_list
         })
-    return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
+    return JsonResponse({"code": 400, "msg": "仅支持POST请求", "data": []})
 
 
 # ── 二、比对记录查询 ──────────────────────────────────────────────────────
