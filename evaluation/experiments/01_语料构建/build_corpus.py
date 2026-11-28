@@ -9,7 +9,7 @@ import django
 django.setup()
 from check_system.doc_parser import extract_file_text
 
-BASE = r"D:\TxtCNN\作业域数据"
+BASE = r"D:\TxtCNN\domain_data"
 MEDIA = r"D:\TxtCNN\media"
 # 共享数据目录：语料供标注与评测脚本共用
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "00_评测数据")
@@ -97,7 +97,7 @@ def _make_report():
 
     blocks = [
         标题("一、测试目的"),
-        段落("从「作业域数据」目录批量提取课程作业文本，按命题批次分组，统计各批次可用文档数"
+        段落("从「domain_data」（原作业域数据）目录批量提取课程作业文本，按命题批次分组，统计各批次可用文档数"
              "与可构成的对照对数量，为后续抄袭标注与域内评测提供数据基础。"),
         标题("二、数据结果"),
         表格(["批次", "有效文档", "平均字数", "可组对"], rows,
