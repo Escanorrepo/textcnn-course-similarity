@@ -129,10 +129,12 @@ USE_TZ = True                # 启用时区感知
 
 # 静态文件配置（CSS/JS/图片等）
 STATIC_URL = '/static/'
+# 说明：只把训练曲线图所在的 train_logs 子目录暴露为静态资源。
+# 此前误将整个 train/ 目录注册进来，导致 collectstatic 把训练脚本与训练日志
+# 一并复制进 staticfiles_collected（并可经 /static/ 下载），此处已修正。
 STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, 'static'),
     BASE_DIR / "static",
-    BASE_DIR / "train"  # 训练日志和曲线图目录
+    BASE_DIR / "train" / "train_logs",
 ]
 # collectstatic 的输出目录（DEBUG=False 时由 WhiteNoise 从这里读取并压缩分发）
 STATIC_ROOT = BASE_DIR / "staticfiles_collected"

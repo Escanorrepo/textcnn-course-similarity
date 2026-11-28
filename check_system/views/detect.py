@@ -127,10 +127,9 @@ def detect_similarity(request):
         level, level_color = get_level_by_threshold(sim_final, request.user.id)
 
         # 公共词和重复片段
+        # freq1/freq2 已在上面的词频分支中算好，此处直接复用，不重复构建 Counter
         common_words = list(set(words1) & set(words2)) if words1 and words2 else []
         if words1 and words2:
-            freq1 = Counter(words1)
-            freq2 = Counter(words2)
             common_words = sorted(common_words, key=lambda x: freq1[x] + freq2[x], reverse=True)[:10]
         # 重复片段：行级掩码题库题目后求公共子串并清洗（题目不标黄、答案照常标黄）
         repeat_segments = get_repeat_segments(doc1, doc2, exclude_qb, request.user.id)
@@ -230,11 +229,21 @@ def batch_compare_all(request):
             else:
                 sim_freq = 0.0
 
-            sim = 0.7 * sim_semantic + 0.3 * sim_freq
+            # 3. TF-IDF余弦相似度（与两两比对同一分支，此前全库比对缺此项）
+            sim_tfidf = calc_tfidf_similarity(words_target, words_doc) if (words_target and words_doc) else 0.0
+
+            # 4. 加权融合：与两两比对共用 pick_fusion_weights，
+            # 保证「同一对文档」无论走哪个入口，相似度与等级口径完全一致
+            # （此前此处硬编码 0.7/0.3 两路权重，与两两比对的三路自适应不一致）
+            avg_len = (len(target_content) + len(doc_content)) / 2
+            w = pick_fusion_weights(avg_len)
+            sim = (w["semantic"] * sim_semantic
+                   + w["tfidf"] * sim_tfidf
+                   + w["freq"] * sim_freq)
             level, _ = get_level_by_threshold(sim, request.user.id)
             result_list.append({
                 "name": doc.filename,
-                "similarity": round(sim * 100, 2),
+                "similarity": round(sim * 100, 2),  # 全库比对保持百分比口径（前端直接拼 % 号）
                 "level": level
             })
 
@@ -398,6 +407,8 @@ def get_stats(request):
         "mid_count": mid_count,
         "basic_count": basic_count,
         "low_count": low_count,
+        # original_count 为历史字段名，前端首页概览仍在引用（index.html 的 #overviewOriginal），
+        # 语义上等同「低相似」条数，保留以维持前端契约
         "original_count": low_count,
         "level_dist": {
             "高度相似": high_count,

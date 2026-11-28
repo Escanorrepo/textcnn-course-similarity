@@ -165,6 +165,13 @@ def extract_file_text(file_path):
         full_text = []
         for para in doc.paragraphs:
             full_text.append(para.text)
+        # 表格内容必须单独提取：python-docx 的 doc.paragraphs 不含表格单元格，
+        # 若不遍历 doc.tables，作业中的参数表/配置表将完全丢失参与查重（漏检）
+        for table in doc.tables:
+            for row in table.rows:
+                cells = [c.text.strip() for c in row.cells if c.text and c.text.strip()]
+                if cells:
+                    full_text.append(" ".join(cells))
         return "\n".join(full_text)
 
     # ---- PDF文档（.pdf）解析 ----
