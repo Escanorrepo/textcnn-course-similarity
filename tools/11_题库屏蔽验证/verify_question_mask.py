@@ -127,7 +127,7 @@ def main():
     print("=" * 78)
     print("题库引导的题目屏蔽机制 · 验证报告")
     print("=" * 78)
-    print("题库来源: config/question_bank.json")
+    print("题库来源: config/question_bank/question_bank.json")
     print("题库条目数: %d   题库有效行数: %d" % (len(bank), len(bank_lines)))
     print("系统实现: check_system.views.common.mask_question_lines()")
     print("掩码长度守恒: %s (原文 %d 字符 / 掩码后 %d 字符)"
@@ -158,7 +158,7 @@ def main():
         print()
 
     result = {
-        "bank_file": "config/question_bank.json",
+        "bank_file": "config/question_bank/question_bank.json",
         "bank_items": len(bank),
         "bank_lines": len(bank_lines),
         "impl": "check_system.views.common.mask_question_lines",

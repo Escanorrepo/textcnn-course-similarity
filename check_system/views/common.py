@@ -170,7 +170,7 @@ def metrics_snapshot():
 
 # ── 题库大全：存储路径与题目归一化正则 ─────────────────────────────────────
 QUESTION_BANK_DIR = os.path.join(settings.BASE_DIR, "media", "question_bank")
-QUESTION_BANK_FILE = os.path.join(settings.BASE_DIR, "config", "question_bank.json")
+QUESTION_BANK_FILE = os.path.join(settings.BASE_DIR, "config", "question_bank", "question_bank.json")
 
 
 # 行首题号编号（1. / 1、 / （1） / 一、 等）
@@ -677,8 +677,8 @@ def get_model_info(request):
 def _get_threshold_file(user_id=None):
     """返回阈值 JSON 文件路径：传入 user_id 用该用户独立文件，否则用全局文件"""
     if user_id:
-        return os.path.join(settings.BASE_DIR, "config", f"threshold_{user_id}.json")
-    return os.path.join(settings.BASE_DIR, "config", "threshold.json")
+        return os.path.join(settings.BASE_DIR, "config", "threshold", f"threshold_{user_id}.json")
+    return os.path.join(settings.BASE_DIR, "config", "threshold", "threshold.json")
 
 
 def _load_threshold(user_id=None):
@@ -756,7 +756,7 @@ def set_threshold(request):
 def _get_qb_file(user_id=None):
     """返回题库 JSON 文件路径：传入 user_id 用该用户独立文件，否则用全局旧文件（兼容旧数据）"""
     if user_id:
-        return os.path.join(settings.BASE_DIR, "config", f"question_bank_{user_id}.json")
+        return os.path.join(settings.BASE_DIR, "config", "question_bank", f"question_bank_{user_id}.json")
     return QUESTION_BANK_FILE
 
 

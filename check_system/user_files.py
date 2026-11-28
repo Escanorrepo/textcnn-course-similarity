@@ -48,9 +48,9 @@ def cleanup_user_files(user_id, username):
         _remove_file(doc.filepath)
 
     # 阈值与题库 JSON（精确文件名，与 common.py 的路径规则一致）
-    _remove_file(os.path.join(settings.BASE_DIR, "config", f"threshold_{user_id}.json"))
-    _remove_file(os.path.join(settings.BASE_DIR, "config", f"threshold_{user_id}.json.bak"))
-    _remove_file(os.path.join(settings.BASE_DIR, "config", f"question_bank_{user_id}.json"))
+    _remove_file(os.path.join(settings.BASE_DIR, "config", "threshold", f"threshold_{user_id}.json"))
+    _remove_file(os.path.join(settings.BASE_DIR, "config", "threshold", f"threshold_{user_id}.json.bak"))
+    _remove_file(os.path.join(settings.BASE_DIR, "config", "question_bank", f"question_bank_{user_id}.json"))
 
     # 题库上传目录
     qb_dir = os.path.join(settings.BASE_DIR, "media", "question_bank", f"user_{user_id}")
