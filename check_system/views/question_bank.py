@@ -24,6 +24,9 @@ def get_question_bank(request):
             "id": item.get("id"),
             "name": item.get("name"),
             "source": item.get("source", "upload"),  # upload=文件上传, manual=手动录入
+            # 作者：新条目写入时记录上传账号；老条目无该字段时回退当前账号名
+            # （题库按用户独立文件存储，条目本就属于当前登录账号）
+            "author": item.get("author") or request.user.username,
             "char_count": len(item.get("content", "")),
             "created_at": item.get("created_at", ""),
         })
@@ -69,6 +72,7 @@ def upload_question_bank(request):
             "id": new_id,
             "name": save_name,
             "source": "upload",
+            "author": request.user.username,
             "content": text,
             "created_at": now_local().strftime("%Y-%m-%d %H:%M:%S"),
         })
@@ -100,6 +104,7 @@ def add_question_bank_text(request):
         "id": new_id,
         "name": name,
         "source": "manual",
+        "author": request.user.username,
         "content": content,
         "created_at": now_local().strftime("%Y-%m-%d %H:%M:%S"),
     })
