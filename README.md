@@ -6,9 +6,11 @@
 
 - **多格式文档查重**：支持 `.txt / .doc / .docx / .pdf` 上传解析与相似度检测
 - **语义 + 字面双路检测**：TextCNN 语义相似度 + TF-IDF 词频相似度 + 最长公共子串，三算法加权融合
-- **题库屏蔽**：检测时自动屏蔽题干，仅比对答案文本，减少误判
+- **题库屏蔽**：检测时自动屏蔽题干，仅比对答案文本，减少误判；题库条目记录上传账号
 - **重复片段定位与高亮**：前端对重复片段进行标红展示
 - **查重记录与权限管理**：教师 / 学生角色权限、操作日志、查重记录留痕
+- **模型在线训练与热切换**：页面发起训练，按验证准确率择优自动上线（失败回滚），产物按次归档
+- **全链路测试**：功能 / 安全权限 / 输入边界 / 注入 / 阈值分级 / 持久化 / 并发性能 / 系统增强共 140 项测试
 
 ## 算法原理
 
@@ -24,41 +26,47 @@
 | 层 | 技术 |
 |---|---|
 | 模型 | PyTorch（TextCNN）、Word2Vec |
-| 后端 | Django（MTV 架构）、SQLite |
-| 前端 | 原生 HTML / JavaScript |
+| 后端 | Django（MTV 架构）、SQLite（WAL 模式） |
+| 前端 | 原生 HTML / JavaScript + Chart.js |
 | 训练环境 | CUDA GPU |
-| 工程能力 | 多线程并发压测、性能分析 |
+| 工程能力 | 多线程并发压测、性能分析、全站 CSRF 防护 |
 
 ## 性能
 
-使用本地压测脚本（ThreadPoolExecutor 制造真实并发、注入登录态）测试，结果如下：
+使用本地压测脚本（真实接口 + 登录态并发，`evaluation/tests/07_并发性能测试/`）实测：
 
 | 场景 | 指标 |
 |---|---|
-| 两两查重（真实模型推理） | 8 并发 / 24 请求 / 100% 成功，平均响应 **16.8 ms**，P95 21.0 ms |
-| 只读混合请求 | 40 并发 / 143 QPS |
-| 并发写入 | 10 并发 / 无 SQLite 写锁报错 |
+| 串行单次查重（真实模型推理） | 平均 **56.6 ms**，中位 50 ms，最大 74 ms |
+| 两两查重（4 线程并发） | 平均 743 ms / QPS 1.3，错误 0 |
+| 只读混合请求（8 线程） | QPS 5.2，均值 193 ms，错误 0 |
+| 并发写入 | 平均 78.9 ms / P95 95.4 ms，SQLite WAL 无写锁报错 |
 
 ## 目录结构
 
 ```
 TxtCNN/
-├── txtcnn/          # TextCNN 模型定义与推理
-├── check_system/     # Django 应用：查重 / 题库 / 记录
-├── train/            # 模型训练脚本与日志
-├── config/           # 配置
-├── dataset/          # 数据集
-├── model_save/       # 训练好的模型权重、词向量、词表
-├── templates/        # 前端模板
-├── static/           # 静态资源
-└── manage.py         # Django 入口
+├── txtcnn/            # Django 项目配置包（settings/urls/wsgi/asgi）
+├── check_system/      # Django 核心应用：API、模型推理、题库、记录
+├── templates/         # 前端模板（单页主界面 + 登录注册等 6 页）
+├── static/            # 静态资源（jQuery、Bootstrap、Chart.js 本地副本）
+├── config/            # 运行期配置数据（题库 JSON / 用户阈值 JSON）
+├── data/              # 数据集与语料（LCQMC、作业域批次、停用词表）
+├── train/             # 模型训练脚本、训练日志与曲线
+├── model_save/        # 模型权重、词表、词向量、线上权重指针
+├── evaluation/        # experiments/（论文实验）+ tests/（140 项测试套件）
+├── media/             # 用户上传的文档与题库原件
+├── logs/              # 运行日志
+├── db.sqlite3         # SQLite 数据库
+└── manage.py          # Django 入口
 ```
 
 ## 运行
 
 ```bash
-pip install -r requirements.txt   # 安装依赖
-python manage.py runserver         # 启动本地服务
+pip install -r requirements.txt    # 安装依赖（版本已锁定）
+python manage.py migrate           # 建库（幂等，已有库可跳过）
+python manage.py runserver         # 启动本地服务 http://127.0.0.1:8000
 ```
 
-> 本项目为毕业设计作品，模型权重与训练数据较大，仓库中仅保留可复现运行所需的代码与配置。
+> 本项目为毕业设计作品。详细的使用说明、局域网配置与故障排查见 `系统使用手册.md`。
