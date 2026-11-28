@@ -1,0 +1,19 @@
+{
+  "username": "per_11281734",
+  "time": "2026-11-28T17:34:54.323763",
+  "folder_id": 179,
+  "doc_ids": [
+    622,
+    623
+  ],
+  "detect_result": {
+    "sim": 0.3176,
+    "level": "低相似"
+  },
+  "threshold": {
+    "high": 75,
+    "mid": 45,
+    "basic": 25
+  },
+  "record_count": 1
+}

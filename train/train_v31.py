@@ -30,7 +30,7 @@ RUNS_DIR = os.path.join(BASE_DIR, "train", "train_runs")
 # 归档保留天数：仅用于「巡检提示」，训练脚本本身不执行删除。
 # train/train_runs/ 下的每次训练归档（训练日志 + 曲线 + 权重副本）是论文实验数据的一部分，
 # 不能被训练脚本在后台自动清掉；实际清理由运维脚本手动执行：
-#     python tools/09_运维维护/清理过期训练产物.py --apply   （默认仅预演，不删）
+#     python evaluation/experiments/09_运维维护/清理过期训练产物.py --apply   （默认仅预演，不删）
 RUN_KEEP_DAYS = 30
 
 
@@ -40,7 +40,7 @@ def cleanup_old_runs(keep_days=RUN_KEEP_DAYS):
     ⚠ 高危操作，仅供手动运维与自动化测试使用：
       - 训练流程**不会**自动调用本函数（训练结束只做 inspect_old_runs 巡检提示），
         避免论文实验数据被后台自动清掉；
-      - 生产环境手动清理请用 tools/09_运维维护/清理过期训练产物.py（默认预演）。
+      - 生产环境手动清理请用 evaluation/experiments/09_运维维护/清理过期训练产物.py（默认预演）。
 
     参数：
         keep_days (int): 保留天数
@@ -90,7 +90,7 @@ def inspect_old_runs(keep_days=RUN_KEEP_DAYS):
         for n in expired:
             print(f"    - {n}")
         print("[归档巡检] 如确需清理请手动执行："
-              "python tools/09_运维维护/清理过期训练产物.py --apply")
+              "python evaluation/experiments/09_运维维护/清理过期训练产物.py --apply")
     else:
         print(f"[归档巡检] 无超过 {keep_days} 天的训练归档")
     return len(expired)

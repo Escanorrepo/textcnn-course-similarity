@@ -1,0 +1,45 @@
+{
+  "common": {
+    "epochs": 30,
+    "lr": 0.001,
+    "loss": "mse",
+    "seed": 42,
+    "batch_size": 64,
+    "vocab_size": 30000,
+    "keep_single": true,
+    "use_avg_pool": true,
+    "use_norm": false,
+    "stopwords": false,
+    "dataset": "LCQMC",
+    "note": "三组同批、同数据、同预处理、同超参、同随机种子，仅卷积核不同；单次对照实验。"
+  },
+  "results": [
+    {
+      "filter": "[2]",
+      "tag": "exp_k2",
+      "best_acc": 0.7496,
+      "best_epoch": 30,
+      "epochs_run": 30,
+      "seconds": 602.2,
+      "seed": 42
+    },
+    {
+      "filter": "[2,3]",
+      "tag": "exp_k23",
+      "best_acc": 0.7688,
+      "best_epoch": 30,
+      "epochs_run": 30,
+      "seconds": 720.1,
+      "seed": 42
+    },
+    {
+      "filter": "[2,3,4]",
+      "tag": "exp_k234",
+      "best_acc": 0.7753,
+      "best_epoch": 27,
+      "epochs_run": 30,
+      "seconds": 856.5,
+      "seed": 42
+    }
+  ]
+}

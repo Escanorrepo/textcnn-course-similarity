@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 脚本：清理测试遗留数据
-位置：tools/09_运维维护/清理测试数据.py
+位置：evaluation/experiments/09_运维维护/清理测试数据.py
 
 背景：
     自动化测试（01_安全权限 / 02_输入边界 / 03_注入 / 04_阈值 / 05_功能 / 06_持久化）
@@ -10,8 +10,8 @@
     多轮累积后账号 96 个、文档 140 份、记录 229 条，界面杂乱且干扰演示。
 
 用法（默认只统计不删除）：
-    ./.venv/Scripts/python.exe "tools/09_运维维护/清理测试数据.py"            # 预演（dry-run）
-    ./.venv/Scripts/python.exe "tools/09_运维维护/清理测试数据.py" --apply    # 真正删除
+    ./.venv/Scripts/python.exe "evaluation/experiments/09_运维维护/清理测试数据.py"            # 预演（dry-run）
+    ./.venv/Scripts/python.exe "evaluation/experiments/09_运维维护/清理测试数据.py" --apply    # 真正删除
 
 安全边界：
     1. 只删用户名匹配测试前缀的**非 staff** 账号（admin / 教师账号永不触碰）；

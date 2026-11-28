@@ -1,0 +1,4 @@
+﻿filter,tag,best_acc,best_epoch,epochs_run,seconds,seed
+[2],exp_k2,0.7496,30,30,602.2,42
+"[2,3]",exp_k23,0.7688,30,30,720.1,42
+"[2,3,4]",exp_k234,0.7753,27,30,856.5,42

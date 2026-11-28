@@ -1,0 +1,100 @@
+{
+ "time": "2026-11-28 17:35:17",
+ "cases": [
+  {
+   "group": "卷积核下拉框",
+   "name": "选项 [2]",
+   "ok": true,
+   "detail": "页面存在该选项"
+  },
+  {
+   "group": "卷积核下拉框",
+   "name": "选项 [2,3]",
+   "ok": true,
+   "detail": "页面存在该选项"
+  },
+  {
+   "group": "卷积核下拉框",
+   "name": "选项 [2,3,4]",
+   "ok": true,
+   "detail": "页面存在该选项"
+  },
+  {
+   "group": "卷积核下拉框",
+   "name": "默认选中 [2,3,4]",
+   "ok": true,
+   "detail": "默认项为当前最优配置"
+  },
+  {
+   "group": "卷积核参数校验",
+   "name": "非法卷积核 6 被拒绝",
+   "ok": true,
+   "detail": "{'code': 400, 'msg': '卷积核参数不合法'}"
+  },
+  {
+   "group": "训练参数校验",
+   "name": "轮数 0 被拒绝",
+   "ok": true,
+   "detail": "{'code': 400, 'msg': '轮数应在 1~100，学习率应在 0.00001~1'}"
+  },
+  {
+   "group": "训练任务",
+   "name": "2 轮短训完成",
+   "ok": true,
+   "detail": "new_best=0.6723 old_best=0.7751 deployed=False msg=训练完成：dev acc 67.23%，未超过线上 77.51%（textcnn_v31_best.pth），保留原权重"
+  },
+  {
+   "group": "训练归档",
+   "name": "本次训练目录生成",
+   "ok": true,
+   "detail": "D:\\TxtCNN\\train\\train_runs\\训练TextCNNv3.1模型_k2_20261128_173716 文件=['模型权重.pth', '训练日志.json', '训练曲线.png', '训练配置.txt']"
+  },
+  {
+   "group": "训练归档",
+   "name": "日志/曲线/权重/配置齐全",
+   "ok": true,
+   "detail": "['模型权重.pth', '训练日志.json', '训练曲线.png', '训练配置.txt']"
+  },
+  {
+   "group": "训练上线判定",
+   "name": "短训未超过线上时保留原权重",
+   "ok": true,
+   "detail": "训练完成：dev acc 67.23%，未超过线上 77.51%（textcnn_v31_best.pth），保留原权重"
+  },
+  {
+   "group": "30 天清理",
+   "name": "31 天前目录被删除",
+   "ok": true,
+   "detail": "removed=1"
+  },
+  {
+   "group": "30 天清理",
+   "name": "当前目录保留",
+   "ok": true,
+   "detail": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\runs_test_w36nun6k\\保留训练"
+  },
+  {
+   "group": "权重上线",
+   "name": "初始权重加载",
+   "ok": true,
+   "detail": "textcnn_v31_best.pth"
+  },
+  {
+   "group": "权重上线",
+   "name": "新权重点指针切换并热加载",
+   "ok": true,
+   "detail": "ok=True msg=已上线（textcnn_v31_test_copy.pth） active={'path': 'textcnn_v31_test_copy.pth', 'best_acc': 0.7751, 'tag': 'test_copy', 'vocab_file': 'vocab_v31_kA-F_mse.json', 'time': '2026-11-28 17:38:52'}"
+  },
+  {
+   "group": "权重回滚",
+   "name": "加载失败自动回滚原指针",
+   "ok": true,
+   "detail": "ok=False msg=新权重加载失败，已回滚到原权重"
+  }
+ ],
+ "summary": {
+  "total": 15,
+  "passed": 15,
+  "failed": 0
+ }
+}

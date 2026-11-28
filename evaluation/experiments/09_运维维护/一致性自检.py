@@ -159,7 +159,7 @@ def main():
         ck("页面", f"旧值 {old} 已清除", old not in html, "" if old not in html else "仍存在旧值")
 
     # ── 7. 全量编译 ───────────────────────────────────────────────
-    targets = ["check_system", "txtcnn", "train", "tools", "工具代码", "测试代码"]
+    targets = ["check_system", "txtcnn", "train", "evaluation/experiments", "工具代码", "evaluation/tests"]
     bad = []
     for t in targets:
         p = os.path.join(BASE_DIR, t)

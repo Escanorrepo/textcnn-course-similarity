@@ -1,0 +1,24 @@
+{
+ "cases": [
+  {
+   "name": "初始权重加载",
+   "ok": true,
+   "detail": "textcnn_v31_best.pth"
+  },
+  {
+   "name": "新权重点指针切换并热加载",
+   "ok": true,
+   "detail": "ok=True msg=已上线（textcnn_v31_test_copy.pth） active={'path': 'textcnn_v31_test_copy.pth', 'best_acc': 0.7751, 'tag': 'test_copy', 'vocab_file': 'vocab_v31_kA-F_mse.json', 'time': '2026-11-27 11:17:19'}"
+  },
+  {
+   "name": "加载失败自动回滚原指针",
+   "ok": true,
+   "detail": "ok=False msg=新权重加载失败，已回滚到原权重"
+  }
+ ],
+ "summary": {
+  "total": 3,
+  "passed": 3,
+  "failed": 0
+ }
+}

@@ -1,0 +1,210 @@
+{
+  "suite": "04_threshold",
+  "title": "测试4 阈值与相似度分级测试",
+  "summary": {
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "pass_rate": 100.0
+  },
+  "cases": [
+    {
+      "group": "阈值读取",
+      "name": "学生获取自己的阈值",
+      "method": "GET /api/threshold/",
+      "url": "GET /api/threshold/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"high\": 82.0, \"mid\": 72.0, \"basic\": 58.0}",
+      "detail": "high=82.0 mid=72.0 basic=58.0",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "高度=轻度（high<=mid）",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似\"}",
+      "detail": "返回=200 msg=阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "全为0",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似\"}",
+      "detail": "返回=200 msg=阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "高度超过100",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似\"}",
+      "detail": "返回=200 msg=阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "轻度高于高度",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似\"}",
+      "detail": "返回=200 msg=阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "基本高于轻度",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似\"}",
+      "detail": "返回=200 msg=阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "basic为负数",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似\"}",
+      "detail": "返回=200 msg=阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "高度为负数",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似\"}",
+      "detail": "返回=200 msg=阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似",
+      "passed": true
+    },
+    {
+      "group": "非法阈值",
+      "name": "非数字",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"阈值必须为数字\"}",
+      "detail": "返回=200 msg=阈值必须为数字",
+      "passed": true
+    },
+    {
+      "group": "合法阈值",
+      "name": "设置 85/50/25",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"阈值更新成功\"}",
+      "detail": "返回=200 msg=阈值更新成功",
+      "passed": true
+    },
+    {
+      "group": "合法阈值",
+      "name": "读取确认85/50/25生效",
+      "method": "GET /api/threshold/",
+      "url": "GET /api/threshold/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"high\": 85.0, \"mid\": 50.0, \"basic\": 25.0}",
+      "detail": "high=85.0 mid=50.0 basic=25.0",
+      "passed": true
+    },
+    {
+      "group": "阈值隔离",
+      "name": "B的阈值不受A修改影响",
+      "method": "GET /api/threshold/ (B)",
+      "url": "GET /api/threshold/ (B)",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"high\": 82.0, \"mid\": 72.0, \"basic\": 58.0}",
+      "detail": "B high=82.0（应与A修改前一致=82.0）",
+      "passed": true
+    },
+    {
+      "group": "分级实测",
+      "name": "默认阈值下相同文本比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 1.0, \"sim_semantic\": 1.0, \"sim_freq\": 1.0, \"sim_tfidf\": 1.0, \"semantic_available\": true, \"elapsed_ms\": 43.0, \"level\": \"高度相似\", \"level_color\": \"#dc3545\", \"common_words\": [\"管理\", \"操作系统\", \"功能\", \"运行\", \"计算机硬件\", \"内存\", \"系统软件\", \"软件资源\", \"提供\", \"文件系统\"], \"repeat_segments\": [{\"text\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系统与设备驱动等核心功能。操作系统为应用程序提供运行环境。\", \"pos1\": [[0, 67]], \"pos2\": [[0, 67]], \"grade\": \"primary\"}], \"file1\": \"相同文本A.txt\", \"file2\": \"相同文本B.txt\", \"raw1\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系统与设备驱动等核心功能。操作系统为应用程序提供运行环境。\", \"raw2\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系",
+      "detail": "sim=1.0 level=高度相似（应高度相似）",
+      "passed": true
+    },
+    {
+      "group": "分级实测",
+      "name": "默认阈值下不同文本比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 0.4105, \"sim_semantic\": 0.483, \"sim_freq\": 0.0, \"sim_tfidf\": 0.0, \"semantic_available\": true, \"elapsed_ms\": 38.9, \"level\": \"基本相似\", \"level_color\": \"#17a2b8\", \"common_words\": [], \"repeat_segments\": [], \"file1\": \"相同文本A.txt\", \"file2\": \"完全不同文本.txt\", \"raw1\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系统与设备驱动等核心功能。操作系统为应用程序提供运行环境。\", \"raw2\": \"古希腊哲学开启了西方思想的源头，苏格拉底、柏拉图与亚里士多德三位哲学家奠定了西方哲学的基本框架，他们探讨了真理、美德与政治等根本问题。\"}",
+      "detail": "sim=0.4105 level=基本相似（应低相似）",
+      "passed": true
+    },
+    {
+      "group": "分级实测",
+      "name": "严格阈值99/98/97下相同文本",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 1.0, \"sim_semantic\": 1.0, \"sim_freq\": 1.0, \"sim_tfidf\": 1.0, \"semantic_available\": true, \"elapsed_ms\": 18.6, \"level\": \"高度相似\", \"level_color\": \"#dc3545\", \"common_words\": [\"管理\", \"操作系统\", \"功能\", \"运行\", \"计算机硬件\", \"内存\", \"系统软件\", \"软件资源\", \"提供\", \"文件系统\"], \"repeat_segments\": [{\"text\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系统与设备驱动等核心功能。操作系统为应用程序提供运行环境。\", \"pos1\": [[0, 67]], \"pos2\": [[0, 67]], \"grade\": \"primary\"}], \"file1\": \"相同文本A.txt\", \"file2\": \"相同文本B.txt\", \"raw1\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系统与设备驱动等核心功能。操作系统为应用程序提供运行环境。\", \"raw2\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系",
+      "detail": "sim=1.0 level=高度相似（仍应高度相似）",
+      "passed": true
+    },
+    {
+      "group": "分级实测",
+      "name": "严格阈值99/98/97下不同文本",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 0.4105, \"sim_semantic\": 0.483, \"sim_freq\": 0.0, \"sim_tfidf\": 0.0, \"semantic_available\": true, \"elapsed_ms\": 20.1, \"level\": \"低相似\", \"level_color\": \"#28a745\", \"common_words\": [], \"repeat_segments\": [], \"file1\": \"相同文本A.txt\", \"file2\": \"完全不同文本.txt\", \"raw1\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系统与设备驱动等核心功能。操作系统为应用程序提供运行环境。\", \"raw2\": \"古希腊哲学开启了西方思想的源头，苏格拉底、柏拉图与亚里士多德三位哲学家奠定了西方哲学的基本框架，他们探讨了真理、美德与政治等根本问题。\"}",
+      "detail": "sim=0.4105 level=低相似（应低相似）",
+      "passed": true
+    },
+    {
+      "group": "分级实测",
+      "name": "宽松阈值1/0.5/0下不同文本",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 0.4105, \"sim_semantic\": 0.483, \"sim_freq\": 0.0, \"sim_tfidf\": 0.0, \"semantic_available\": true, \"elapsed_ms\": 20.3, \"level\": \"高度相似\", \"level_color\": \"#dc3545\", \"common_words\": [], \"repeat_segments\": [], \"file1\": \"相同文本A.txt\", \"file2\": \"完全不同文本.txt\", \"raw1\": \"操作系统是管理计算机硬件与软件资源的系统软件，它负责进程调度、内存管理、文件系统与设备驱动等核心功能。操作系统为应用程序提供运行环境。\", \"raw2\": \"古希腊哲学开启了西方思想的源头，苏格拉底、柏拉图与亚里士多德三位哲学家奠定了西方哲学的基本框架，他们探讨了真理、美德与政治等根本问题。\"}",
+      "detail": "sim=0.4105 level=高度相似（应被抬升为高度相似，证明阈值生效）",
+      "passed": true
+    },
+    {
+      "group": "恢复阈值",
+      "name": "恢复默认65/40/20",
+      "method": "POST /api/set_threshold/",
+      "url": "POST /api/set_threshold/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"阈值更新成功\"}",
+      "detail": "返回=200 msg=阈值更新成功",
+      "passed": true
+    }
+  ]
+}

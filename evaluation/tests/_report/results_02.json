@@ -1,0 +1,210 @@
+{
+  "suite": "02_input",
+  "title": "测试2 输入与边界测试（稳定性）",
+  "summary": {
+    "total": 18,
+    "passed": 18,
+    "failed": 0,
+    "pass_rate": 100.0
+  },
+  "cases": [
+    {
+      "group": "上传边界",
+      "name": "上传0字节空txt",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "400拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"文件内容为空，请上传有效文档\"}",
+      "detail": "空文件上传，返回=200 msg=文件内容为空，请上传有效文档",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传50.5MB大文件",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "拒绝400",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"文件过大，限制50MB以内\"}",
+      "detail": "应触发大小限制，返回=200 msg=文件过大，限制50MB以内",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传.exe文件",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "拒绝400",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"仅支持doc/docx/pdf/txt格式文件\"}",
+      "detail": "应触发类型限制，返回=200 msg=仅支持doc/docx/pdf/txt格式文件",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传.png文件",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "拒绝400",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"仅支持doc/docx/pdf/txt格式文件\"}",
+      "detail": "应触发类型限制，返回=200 msg=仅支持doc/docx/pdf/txt格式文件",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传正常中文文档",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"上传成功\"}",
+      "detail": "doc_id=611",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传纯空白文档",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"上传成功\"}",
+      "detail": "doc_id=612（观察空内容处理）",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传200KB超长文本",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"上传成功\"}",
+      "detail": "doc_id=613（观察截断/性能）",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传特殊文件名",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"上传成功\"}",
+      "detail": "文件名含空格/括号/引号，返回=200 msg=上传成功",
+      "passed": true
+    },
+    {
+      "group": "上传边界",
+      "name": "上传GBK乱码编码文件",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"上传成功\"}",
+      "detail": "doc_id=615（观察解析容错）",
+      "passed": true
+    },
+    {
+      "group": "比对边界",
+      "name": "完全相同文本比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 1.0, \"sim_semantic\": 1.0, \"sim_freq\": 1.0, \"sim_tfidf\": 1.0, \"semantic_available\": true, \"elapsed_ms\": 55.1, \"level\": \"高度相似\", \"level_color\": \"#dc3545\", \"common_words\": [\"学习\", \"数据\", \"神经网络\", \"需要\", \"进行\", \"监督\", \"研究\", \"适用\", \"标注\", \"评估\"], \"repeat_segments\": [{\"text\": \"机器学习是人工智能的核心研究领域，主要研究如何从数据中自动学习规律。监督学习需要标注数据，无监督学习则从无标注数据中发现结构。深度学习通过多层神经网络进行特征学习，卷积神经网络适用于图像处理，循环神经网络适用于序列数据。模型训练完成后需要进行评估与调优。\", \"pos1\": [[0, 127]], \"pos2\": [[0, 127]], \"grade\": \"primary\"}], \"file1\": \"正常中文作业.txt\", \"file2\": \"相同内容副本.txt\", \"raw1\": \"机器学习是人工智能的核心研究领域，主要研究如何从数据中自动学习规律。监督学习需要标注数据，无监督学习则从无标注数据中发现结构。",
+      "detail": "sim=1.0 level=高度相似",
+      "passed": true
+    },
+    {
+      "group": "比对边界",
+      "name": "完全不同主题比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 0.6869, \"sim_semantic\": 0.8025, \"sim_freq\": 0.0556, \"sim_tfidf\": 0.0204, \"semantic_available\": true, \"elapsed_ms\": 51.0, \"level\": \"基本相似\", \"level_color\": \"#17a2b8\", \"common_words\": [\"研究\", \"进行\"], \"repeat_segments\": [], \"file1\": \"正常中文作业.txt\", \"file2\": \"完全不同主题.txt\", \"raw1\": \"机器学习是人工智能的核心研究领域，主要研究如何从数据中自动学习规律。监督学习需要标注数据，无监督学习则从无标注数据中发现结构。深度学习通过多层神经网络进行特征学习，卷积神经网络适用于图像处理，循环神经网络适用于序列数据。模型训练完成后需要进行评估与调优。\", \"raw2\": \"量子计算利用量子比特的叠加与纠缠特性进行信息处理，与传统计算机使用二进制比特不同，量子计算机能够并行处理海量状态。中国的量子计算研究近年来取得了显著进展。\"}",
+      "detail": "sim=0.6869 level=基本相似",
+      "passed": true
+    },
+    {
+      "group": "比对边界",
+      "name": "空白文档vs正常文档",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 0.0, \"sim_semantic\": 0.0, \"sim_freq\": 0.0, \"sim_tfidf\": 0.0, \"semantic_available\": false, \"elapsed_ms\": 18.2, \"level\": \"低相似\", \"level_color\": \"#28a745\", \"common_words\": [], \"repeat_segments\": [], \"file1\": \"空白文档.txt\", \"file2\": \"正常中文作业.txt\", \"raw1\": \"   \\n\\t  \\n   \", \"raw2\": \"机器学习是人工智能的核心研究领域，主要研究如何从数据中自动学习规律。监督学习需要标注数据，无监督学习则从无标注数据中发现结构。深度学习通过多层神经网络进行特征学习，卷积神经网络适用于图像处理，循环神经网络适用于序列数据。模型训练完成后需要进行评估与调优。\"}",
+      "detail": "sim=0.0 level=低相似（观察空文本处理）",
+      "passed": true
+    },
+    {
+      "group": "比对边界",
+      "name": "超长文档自比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 1.0, \"sim_semantic\": 1.0, \"sim_freq\": 1.0, \"sim_tfidf\": 1.0, \"semantic_available\": true, \"elapsed_ms\": 4258.0, \"level\": \"高度相似\", \"level_color\": \"#dc3545\", \"common_words\": [\"系统\", \"文本\", \"稳定性\", \"这是\", \"测试\", \"用于\", \"超长\", \"一个\"], \"repeat_segments\": [{\"text\": \"这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文本。这是一个用于测试系统稳定性的超长文",
+      "detail": "sim=1.0 level=高度相似（观察固定长度截断）",
+      "passed": true
+    },
+    {
+      "group": "比对边界",
+      "name": "空白文档vs空白文档",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 0.0, \"sim_semantic\": 0.0, \"sim_freq\": 0.0, \"sim_tfidf\": 0.0, \"semantic_available\": false, \"elapsed_ms\": 10.8, \"level\": \"低相似\", \"level_color\": \"#28a745\", \"common_words\": [], \"repeat_segments\": [], \"file1\": \"空白文档.txt\", \"file2\": \"空白文档.txt\", \"raw1\": \"   \\n\\t  \\n   \", \"raw2\": \"   \\n\\t  \\n   \"}",
+      "detail": "sim=0.0 level=低相似",
+      "passed": true
+    },
+    {
+      "group": "参数边界",
+      "name": "不存在的文档ID比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "404",
+      "status": 200,
+      "resp": "{\"code\": 404, \"msg\": \"所选文档不存在或无权访问（可能已被删除）\"}",
+      "detail": "返回=200 msg=所选文档不存在或无权访问（可能已被删除）",
+      "passed": true
+    },
+    {
+      "group": "参数边界",
+      "name": "缺少id2参数比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "400",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"请选择两份要比对的文档\"}",
+      "detail": "返回=200 msg=请选择两份要比对的文档",
+      "passed": true
+    },
+    {
+      "group": "参数边界",
+      "name": "folder_id传非数字",
+      "method": "GET /api/docs/?folder_id=abc",
+      "url": "GET /api/docs/?folder_id=abc",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"folder_id 非法，应为数字\"}",
+      "detail": "返回=200，不崩溃即可",
+      "passed": true
+    },
+    {
+      "group": "参数边界",
+      "name": "超长文件夹名(600字)",
+      "method": "POST /api/create_folder/",
+      "url": "POST /api/create_folder/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": {\"id\": 176, \"name\": \"超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超\", \"is_public\": false}}",
+      "detail": "返回=200 msg=None（观察长度限制）",
+      "passed": true
+    }
+  ]
+}

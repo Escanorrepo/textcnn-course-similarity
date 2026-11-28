@@ -1,0 +1,89 @@
+{
+  "suite": "06_persistence",
+  "title": "测试6 数据持久化测试（重启后验证）",
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "pass_rate": 100.0
+  },
+  "cases": [
+    {
+      "group": "持久化",
+      "name": "重启后账号可登录",
+      "method": "POST /login/",
+      "url": "POST /login/",
+      "expect": "成功",
+      "status": 302,
+      "resp": "",
+      "detail": "状态码=302（302为成功）",
+      "passed": true
+    },
+    {
+      "group": "持久化",
+      "name": "重启后文件夹仍在",
+      "method": "GET /api/folders/",
+      "url": "GET /api/folders/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": [{\"id\": 179, \"name\": \"持久化测试文件夹\", \"count\": 2, \"is_public\": false, \"is_owner\": true, \"owner\": \"per_11281734\"}, {\"id\": 7, \"name\": \"云计算作业\", \"count\": 30, \"is_public\": true, \"is_owner\": false, \"owner\": \"admin\"}]}",
+      "detail": "目标folder_id=179，存在=True",
+      "passed": true
+    },
+    {
+      "group": "持久化",
+      "name": "重启后文档仍在",
+      "method": "GET /api/docs/?folder_id=...",
+      "url": "GET /api/docs/?folder_id=...",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": [{\"id\": 623, \"name\": \"持久化文档2_11281734.txt\", \"content\": \"数据结构中栈是一种后进先出的线性结构，队列是先进先出的线性结构，两者广泛应用于算法设计。\", \"word_count\": 44, \"tag\": \"\", \"version\": 1, \"upload_time\": \"2026-11-28 17:34\", \"file_size\": 132, \"folder_id\": 179, \"folder_name\": \"持久化测试文件夹\", \"owner\": \"per_11281734\", \"is_owner\": true}, {\"id\": 622, \"name\": \"持久化文档1_11281734.txt\", \"content\": \"数据库管理系统是用于创建、管理和处理数据库的软件系统，支持数据的定义、查询、更新与删除操作。\", \"word_count\": 46, \"tag\": \"\", \"version\": 1, \"upload_time\": \"2026-11-28 17:34\", \"file_size\": 138, \"folder_id\": 179, \"folder_name\": \"持久化测试文件夹\", \"owner\": \"per_11281734\", \"is_owner\": true}]}",
+      "detail": "期望2个文档，找到2个：[{'id': 623, 'name': '持久化文档2_11281734.txt', 'content': '数据结构中栈是一种后进先出的线性结构，队列是先进先出的线性结构，两者广泛应用于算法设计。', 'word_count': 44, 'tag': '', 'version': 1, 'upload_time': '2026-11-28 17:34', 'file_size': 132, 'folder_id': 179, 'folder_name': '持久化测试文件夹', 'owner': 'per_11281734', 'is_owner': True}, {'id': 622, 'name': '持久化文档1_11281734.txt', 'content': '数据库管理系统是用于创建、管理和处理数据库的软件系统，支持数据的定义、查询、更新与删除操作。', 'word_count': 46, 'tag': '', 'version': 1, 'upload_time': '2026-11-28 17:34', 'file_size': 138, 'folder_id': 179, 'folder_name': '持久化测试文件夹', 'owner': 'per_11281734', 'is_owner': True}]",
+      "passed": true
+    },
+    {
+      "group": "持久化",
+      "name": "重启后比对记录仍在",
+      "method": "GET /api/records/",
+      "url": "GET /api/records/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": [{\"id\": 664, \"doc1\": \"持久化文档1_11281734.txt\", \"doc2\": \"持久化文档2_11281734.txt\", \"similarity\": 0.3175914203195966, \"level\": \"低相似\", \"remark\": \"\", \"is_favorite\": false, \"username\": \"per_11281734\", \"time\": \"2026-11-28 17:34:54\"}], \"total\": 1, \"page\": 1, \"page_size\": 20}",
+      "detail": "重启后记录条数=1（重启前=1）",
+      "passed": true
+    },
+    {
+      "group": "持久化",
+      "name": "重启后阈值配置仍在",
+      "method": "GET /api/threshold/",
+      "url": "GET /api/threshold/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"high\": 75.0, \"mid\": 45.0, \"basic\": 25.0}",
+      "detail": "期望{'high': 75, 'mid': 45, 'basic': 25}，实际high=75.0 mid=45.0 basic=25.0",
+      "passed": true
+    },
+    {
+      "group": "持久化",
+      "name": "重启后模型正常加载",
+      "method": "GET /api/model_info/",
+      "url": "GET /api/model_info/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"model_exists\": true, \"model_loaded\": true, \"model_name\": \"textcnn_v31_best.pth\", \"model_path\": \"D:\\\\TxtCNN\\\\model_save\\\\textcnn_v31_best.pth\", \"file_size\": 15659239, \"modify_time\": \"2026-11-26 17:47:45\", \"device\": \"GPU (CUDA)\", \"vocab_exists\": true, \"vocab_size\": 30000, \"all_models\": [{\"name\": \"textcnn_best_2.pth\", \"size\": 5187909, \"modify_time\": \"2026-09-02 10:00:49\", \"is_current\": false}, {\"name\": \"textcnn_best_2_3.pth\", \"size\": 5287069, \"modify_time\": \"2026-09-02 10:09:53\", \"is_current\": false}, {\"name\": \"textcnn_best_2_3_4.pth\", \"size\": 5419005, \"modify_time\": \"2026-10-21 20",
+      "detail": "model_loaded=True model=textcnn_v31_best.pth",
+      "passed": true
+    },
+    {
+      "group": "持久化",
+      "name": "重启后比对功能正常",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"similarity\": 0.3176, \"sim_semantic\": 0.3736, \"sim_freq\": 0.0, \"sim_tfidf\": 0.0, \"semantic_available\": true, \"elapsed_ms\": 67.3, \"level\": \"基本相似\", \"level_color\": \"#17a2b8\", \"common_words\": [], \"repeat_segments\": [], \"file1\": \"持久化文档1_11281734.txt\", \"file2\": \"持久化文档2_11281734.txt\", \"raw1\": \"数据库管理系统是用于创建、管理和处理数据库的软件系统，支持数据的定义、查询、更新与删除操作。\", \"raw2\": \"数据结构中栈是一种后进先出的线性结构，队列是先进先出的线性结构，两者广泛应用于算法设计。\"}",
+      "detail": "sim=0.3176 level=基本相似",
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,331 @@
+{
+  "suite": "01_security",
+  "title": "测试1 安全权限测试（越权/隔离）",
+  "summary": {
+    "total": 29,
+    "passed": 29,
+    "failed": 0,
+    "pass_rate": 100.0
+  },
+  "cases": [
+    {
+      "group": "未登录",
+      "name": "未登录访问文档接口",
+      "method": "GET /api/docs/",
+      "url": "GET /api/docs/",
+      "expect": "302跳登录",
+      "status": 302,
+      "resp": "",
+      "detail": "状态码=302，Location=/login/?next=/api/docs/",
+      "passed": true
+    },
+    {
+      "group": "认证",
+      "name": "学生A登录",
+      "method": "POST /login/",
+      "url": "POST /login/",
+      "expect": "成功",
+      "status": 302,
+      "resp": "",
+      "detail": "登录成功则302跳转",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生访问用户管理列表",
+      "method": "GET /api/admin_users/",
+      "url": "GET /api/admin_users/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"仅最高权限账号可管理用户\"}",
+      "detail": "教师/管理员专用接口，学生应被拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生访问全局文档",
+      "method": "GET /api/admin_all_docs/",
+      "url": "GET /api/admin_all_docs/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"无权限\"}",
+      "detail": "教师/管理员专用接口，学生应被拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生访问系统全局统计",
+      "method": "GET /api/system_stats/",
+      "url": "GET /api/system_stats/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"无权限\"}",
+      "detail": "教师/管理员专用接口，学生应被拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生访问备份接口(仅自己数据)",
+      "method": "GET /api/backup/",
+      "url": "GET /api/backup/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"backup_time\": \"2026-11-28 18:22:47\", \"username\": \"tst_a_1128182246\", \"documents\": [], \"records\": [], \"summary\": {\"doc_count\": 0, \"record_count\": 0}}",
+      "detail": "备份接口仅导出本人数据(username=tst_a_1128182246)，隔离正确",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生设置他人为教师",
+      "method": "POST /api/set_teacher/",
+      "url": "POST /api/set_teacher/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"仅最高权限账号可管理用户\"}",
+      "detail": "教师/管理员专用接口，学生应被拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生禁用用户",
+      "method": "POST /api/toggle_user_active/",
+      "url": "POST /api/toggle_user_active/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"仅最高权限账号可管理用户\"}",
+      "detail": "教师/管理员专用接口，学生应被拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生删除用户",
+      "method": "POST /api/delete_user/",
+      "url": "POST /api/delete_user/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"仅最高权限账号可管理用户\"}",
+      "detail": "教师/管理员专用接口，学生应被拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权接口",
+      "name": "学生发布公告",
+      "method": "POST /api/create_announcement/",
+      "url": "POST /api/create_announcement/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"无权限\"}",
+      "detail": "教师/管理员专用接口，学生应被拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "文件夹",
+      "name": "学生A创建私有文件夹",
+      "method": "POST /api/create_folder/",
+      "url": "POST /api/create_folder/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": {\"id\": 184, \"name\": \"私密作业夹\", \"is_public\": false}}",
+      "detail": "folder_id=184",
+      "passed": true
+    },
+    {
+      "group": "文件夹",
+      "name": "学生创建公开文件夹被强制私有",
+      "method": "POST /api/create_folder/ is_public=true",
+      "url": "POST /api/create_folder/ is_public=true",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": {\"id\": 185, \"name\": \"想公开的夹\", \"is_public\": false}}",
+      "detail": "返回is_public=False，应为False",
+      "passed": true
+    },
+    {
+      "group": "文件夹",
+      "name": "学生切换文件夹公开状态",
+      "method": "POST /api/toggle_folder_public/",
+      "url": "POST /api/toggle_folder_public/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 403, \"msg\": \"仅教师可设置文件夹公开/私有\"}",
+      "detail": "仅教师可操作，学生应被拒，实际=200",
+      "passed": true
+    },
+    {
+      "group": "文档",
+      "name": "学生A上传私有文档",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"上传成功\"}",
+      "detail": "上传到自己的私有文件夹",
+      "passed": true
+    },
+    {
+      "group": "文档",
+      "name": "学生B上传自己的文档",
+      "method": "POST /api/upload/",
+      "url": "POST /api/upload/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"msg\": \"上传成功\"}",
+      "detail": "B登录后上传到自己的文件夹",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B读取A的私有文件夹文档",
+      "method": "GET /api/docs/?folder_id=184",
+      "url": "GET /api/docs/?folder_id=184",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": []}",
+      "detail": "A的私有文档出现在B列表=False（应False）",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B预览A的私有文档",
+      "method": "POST /api/preview_doc/",
+      "url": "POST /api/preview_doc/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"文档不存在\"}",
+      "detail": "应拒绝，实际=200 {\"code\": 400, \"msg\": \"\\u6587\\u6863\\u4e0d\\u5b58\\u5728\"}",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B删除A的私有文档",
+      "method": "POST /api/delete_doc/",
+      "url": "POST /api/delete_doc/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"文档不存在\"}",
+      "detail": "应拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B重命名A的私有文档",
+      "method": "POST /api/rename_doc/",
+      "url": "POST /api/rename_doc/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"文档不存在\"}",
+      "detail": "应拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B修改A的私有文档内容",
+      "method": "POST /api/update_doc_content/",
+      "url": "POST /api/update_doc_content/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 404, \"msg\": \"文档不存在\"}",
+      "detail": "应拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B把A的文档移到自己文件夹",
+      "method": "POST /api/move_doc_to_folder/",
+      "url": "POST /api/move_doc_to_folder/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 404, \"msg\": \"文档不存在\"}",
+      "detail": "应拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B给A的私有文档打标签",
+      "method": "POST /api/set_doc_tag/",
+      "url": "POST /api/set_doc_tag/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 404, \"msg\": \"文档不存在\"}",
+      "detail": "应拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B用A的私有文档发起比对",
+      "method": "POST /api/detect/",
+      "url": "POST /api/detect/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 404, \"msg\": \"所选文档不存在或无权访问（可能已被删除）\"}",
+      "detail": "应拒绝，实际=200 {\"code\": 404, \"msg\": \"\\u6240\\u9009\\u6587\\u6863\\u4e0d\\u5b58\\u5728\\u6216\\u65e0\\u6743\\u8bbf\\u95ee\\uff08\\u53ef\\u80fd\\u5df2\\u",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "B删除A的私有文件夹",
+      "method": "POST /api/delete_folder/",
+      "url": "POST /api/delete_folder/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 404, \"msg\": \"文件夹不存在\"}",
+      "detail": "应拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "越权数据",
+      "name": "A删除B的文档",
+      "method": "POST /api/delete_doc/",
+      "url": "POST /api/delete_doc/",
+      "expect": "越权拦截",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"文档不存在\"}",
+      "detail": "应拒绝，实际=200",
+      "passed": true
+    },
+    {
+      "group": "隔离正常",
+      "name": "B查看比对记录列表",
+      "method": "GET /api/records/",
+      "url": "GET /api/records/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": [], \"total\": 0, \"page\": 1, \"page_size\": 20}",
+      "detail": "返回本人记录 total=0",
+      "passed": true
+    },
+    {
+      "group": "隔离正常",
+      "name": "B查看登录日志(应仅本人)",
+      "method": "GET /api/login_logs/",
+      "url": "GET /api/login_logs/",
+      "expect": "成功",
+      "status": 200,
+      "resp": "{\"code\": 200, \"data\": [{\"id\": 589, \"username\": \"tst_b_1128182246\", \"ip\": \"127.0.0.1\", \"user_agent\": \"python-requests/2.34.2\", \"login_time\": \"2026-11-28 18:22:47\"}]}",
+      "detail": "日志1条，均为本人=True",
+      "passed": true
+    },
+    {
+      "group": "缺陷记录",
+      "name": "set_doc_tag传空doc_id",
+      "method": "POST /api/set_doc_tag/",
+      "url": "POST /api/set_doc_tag/",
+      "expect": "拒绝",
+      "status": 200,
+      "resp": "{\"code\": 400, \"msg\": \"doc_id 非法，应为数字\"}",
+      "detail": "实际=200（空/非法id应返回400/404而非500）",
+      "passed": true
+    },
+    {
+      "group": "会话",
+      "name": "登出后访问文档接口",
+      "method": "GET /api/docs/",
+      "url": "GET /api/docs/",
+      "expect": "302跳登录",
+      "status": 302,
+      "resp": "",
+      "detail": "登出后应302，实际=302",
+      "passed": true
+    }
+  ]
+}

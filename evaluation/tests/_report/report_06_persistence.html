@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>测试6 数据持久化测试（重启后验证）</title>
+<script src="../_report/lib/echarts.min.js"></script>
+<style>
+ body{font-family:'Microsoft YaHei',sans-serif;margin:24px;background:#f6f7fb;color:#222}
+ h1{font-size:22px} h2{font-size:17px;color:#444}
+ .cards{display:flex;gap:16px;margin:16px 0}
+ .card{background:#fff;border-radius:10px;padding:16px 24px;box-shadow:0 1px 4px rgba(0,0,0,.08);min-width:150px}
+ .card .num{font-size:30px;font-weight:bold} .ok{color:#16a34a} .bad{color:#dc2626}
+ table{border-collapse:collapse;width:100%;background:#fff;font-size:13px}
+ th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:top}
+ th{background:#f1f5f9} td code{word-break:break-all;color:#0f766e}
+ #chart{width:100%;height:360px;margin:16px 0}
+</style></head><body>
+<h1>测试6 数据持久化测试（重启后验证）</h1>
+<div class="cards">
+ <div class="card"><div class="num">7</div>用例总数</div>
+ <div class="card"><div class="num ok">7</div>通过</div>
+ <div class="card"><div class="num bad">0</div>未通过</div>
+ <div class="card"><div class="num">100.0%</div>通过率</div>
+</div>
+<div id="chart"></div>
+<table><tr><th>#</th><th>分组</th><th>用例名</th><th>请求</th><th>预期</th><th>HTTP</th><th>结果</th><th>响应</th><th>说明</th></tr>
+<tr><td>1</td><td>持久化</td><td>重启后账号可登录</td><td>POST /login/ POST /login/</td><td>成功</td><td>302</td><td><span style="color:#16a34a;font-weight:bold">通过</span></td><td><code></code></td><td>状态码=302（302为成功）</td></tr><tr><td>2</td><td>持久化</td><td>重启后文件夹仍在</td><td>GET /api/folders/ GET /api/folders/</td><td>成功</td><td>200</td><td><span style="color:#16a34a;font-weight:bold">通过</span></td><td><code>{"code": 200, "data": [{"id": 179, "name": "持久化测试文件夹", "count": 2, "is_public": false, "is_owner": true, "owner": "per_11281734"}, {"id": 7, "name": "云计算作业", "count": 30, "is_public": true, "is_owner"</code></td><td>目标folder_id=179，存在=True</td></tr><tr><td>3</td><td>持久化</td><td>重启后文档仍在</td><td>GET /api/docs/?folder_id=... GET /api/docs/?folder_id=...</td><td>成功</td><td>200</td><td><span style="color:#16a34a;font-weight:bold">通过</span></td><td><code>{"code": 200, "data": [{"id": 623, "name": "持久化文档2_11281734.txt", "content": "数据结构中栈是一种后进先出的线性结构，队列是先进先出的线性结构，两者广泛应用于算法设计。", "word_count": 44, "tag": "", "version": 1, "upload_time": "2026-11-28 17:34</code></td><td>期望2个文档，找到2个：[{'id': 623, 'name': '持久化文档2_11281734.txt', 'content': '数据结构中栈是一种后进先出的线性结构，队列是先进先出的线性结构，两者广泛应用于算法设计。', 'word_count': 44, 'tag': '', 'version': 1, 'upload_time': '2026-11-28 17:34', 'file_size': 132, 'folder_id': 179, 'folder_name': '持久化测试文件夹', 'owner': 'per_11281734', 'is_owner': True}, {'id': 622, 'name': '持久化文档1_11281734.txt', 'content': '数据库管理系统是用于创建、管理和处理数据库的软件系统，支持数据的定义、查询、更新与删除操作。', 'word_count': 46, 'tag': '', 'version': 1, 'upload_time': '2026-11-28 17:34', 'file_size': 138, 'folder_id': 179, 'folder_name': '持久化测试文件夹', 'owner': 'per_11281734', 'is_owner': True}]</td></tr><tr><td>4</td><td>持久化</td><td>重启后比对记录仍在</td><td>GET /api/records/ GET /api/records/</td><td>成功</td><td>200</td><td><span style="color:#16a34a;font-weight:bold">通过</span></td><td><code>{"code": 200, "data": [{"id": 664, "doc1": "持久化文档1_11281734.txt", "doc2": "持久化文档2_11281734.txt", "similarity": 0.3175914203195966, "level": "低相似", "remark": "", "is_favorite": false, "username": "per_</code></td><td>重启后记录条数=1（重启前=1）</td></tr><tr><td>5</td><td>持久化</td><td>重启后阈值配置仍在</td><td>GET /api/threshold/ GET /api/threshold/</td><td>成功</td><td>200</td><td><span style="color:#16a34a;font-weight:bold">通过</span></td><td><code>{"code": 200, "high": 75.0, "mid": 45.0, "basic": 25.0}</code></td><td>期望{'high': 75, 'mid': 45, 'basic': 25}，实际high=75.0 mid=45.0 basic=25.0</td></tr><tr><td>6</td><td>持久化</td><td>重启后模型正常加载</td><td>GET /api/model_info/ GET /api/model_info/</td><td>成功</td><td>200</td><td><span style="color:#16a34a;font-weight:bold">通过</span></td><td><code>{"code": 200, "model_exists": true, "model_loaded": true, "model_name": "textcnn_v31_best.pth", "model_path": "D:\\TxtCNN\\model_save\\textcnn_v31_best.pth", "file_size": 15659239, "modify_time": "202</code></td><td>model_loaded=True model=textcnn_v31_best.pth</td></tr><tr><td>7</td><td>持久化</td><td>重启后比对功能正常</td><td>POST /api/detect/ POST /api/detect/</td><td>成功</td><td>200</td><td><span style="color:#16a34a;font-weight:bold">通过</span></td><td><code>{"code": 200, "similarity": 0.3176, "sim_semantic": 0.3736, "sim_freq": 0.0, "sim_tfidf": 0.0, "semantic_available": true, "elapsed_ms": 67.3, "level": "基本相似", "level_color": "#17a2b8", "common_words"</code></td><td>sim=0.3176 level=基本相似</td></tr>
+</table>
+<script>
+var summary = {"total": 7, "passed": 7, "failed": 0, "pass_rate": 100.0};
+var cases = [{"name": "\u91cd\u542f\u540e\u8d26\u53f7\u53ef\u767b\u5f55", "passed": true, "group": "\u6301\u4e45\u5316"}, {"name": "\u91cd\u542f\u540e\u6587\u4ef6\u5939\u4ecd\u5728", "passed": true, "group": "\u6301\u4e45\u5316"}, {"name": "\u91cd\u542f\u540e\u6587\u6863\u4ecd\u5728", "passed": true, "group": "\u6301\u4e45\u5316"}, {"name": "\u91cd\u542f\u540e\u6bd4\u5bf9\u8bb0\u5f55\u4ecd\u5728", "passed": true, "group": "\u6301\u4e45\u5316"}, {"name": "\u91cd\u542f\u540e\u9608\u503c\u914d\u7f6e\u4ecd\u5728", "passed": true, "group": "\u6301\u4e45\u5316"}, {"name": "\u91cd\u542f\u540e\u6a21\u578b\u6b63\u5e38\u52a0\u8f7d", "passed": true, "group": "\u6301\u4e45\u5316"}, {"name": "\u91cd\u542f\u540e\u6bd4\u5bf9\u529f\u80fd\u6b63\u5e38", "passed": true, "group": "\u6301\u4e45\u5316"}];
+var byGroup = {};
+cases.forEach(function(c){byGroup[c.group] = byGroup[c.group] || {pass:0,fail:0}; c.passed ? byGroup[c.group].pass++ : byGroup[c.group].fail++;});
+var chart = echarts.init(document.getElementById('chart'));
+chart.setOption({
+ tooltip: {},
+ legend: {data:['通过','未通过']},
+ xAxis: {type:'category', data:Object.keys(byGroup), axisLabel:{interval:0}},
+ yAxis: {type:'value', minInterval:1},
+ series: [
+   {name:'通过', type:'bar', stack:'t', itemStyle:{color:'#16a34a'}, data:Object.values(byGroup).map(v=>v.pass)},
+   {name:'未通过', type:'bar', stack:'t', itemStyle:{color:'#dc2626'}, data:Object.values(byGroup).map(v=>v.fail)}
+ ]
+});
+</script>
+</body></html>

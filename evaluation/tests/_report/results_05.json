@@ -1,0 +1,220 @@
+{
+ "summary": {
+  "total": 35,
+  "passed": 35,
+  "failed": 0,
+  "pass_rate": 100.0
+ },
+ "cases": [
+  {
+   "module": "用户认证",
+   "name": "管理员登录",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "用户认证",
+   "name": "注册学生 fn_s1_1128190608",
+   "ok": true,
+   "detail": "<!-- ======================================================="
+  },
+  {
+   "module": "用户认证",
+   "name": "注册学生 fn_s2_1128190608",
+   "ok": true,
+   "detail": "<!-- ======================================================="
+  },
+  {
+   "module": "用户认证",
+   "name": "错误密码登录被拒",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "用户认证",
+   "name": "未登录访问接口被拒",
+   "ok": true,
+   "detail": "HTTP 302"
+  },
+  {
+   "module": "用户认证",
+   "name": "登出",
+   "ok": true,
+   "detail": "HTTP 302"
+  },
+  {
+   "module": "文件夹管理",
+   "name": "创建文件夹",
+   "ok": true,
+   "detail": "folder_id=187"
+  },
+  {
+   "module": "文档管理",
+   "name": "上传 txt 文档",
+   "ok": true,
+   "detail": "上传成功"
+  },
+  {
+   "module": "文档管理",
+   "name": "上传第二份文档",
+   "ok": true,
+   "detail": "上传成功"
+  },
+  {
+   "module": "文档管理",
+   "name": "非法格式被拒",
+   "ok": true,
+   "detail": "{\"code\": 400, \"msg\": \"\\u4ec5\\u652f\\u6301doc/docx/pdf/txt\\u68"
+  },
+  {
+   "module": "文档管理",
+   "name": "文档列表",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "文档管理",
+   "name": "文档预览",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "文档管理",
+   "name": "文档重命名",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "文档管理",
+   "name": "设置标签",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "文件夹管理",
+   "name": "文件夹列表",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "文件夹管理",
+   "name": "切换公开/私有",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "文件夹管理",
+   "name": "移动文档",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "查重检测",
+   "name": "两两比对",
+   "ok": true,
+   "detail": "sim=0.444"
+  },
+  {
+   "module": "查重检测",
+   "name": "相同文本相似度偏高",
+   "ok": true,
+   "detail": "sim=0.444"
+  },
+  {
+   "module": "查重检测",
+   "name": "比对历史记录",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "报告导出",
+   "name": "导出比对记录(CSV)",
+   "ok": true,
+   "detail": "HTTP 200 181B"
+  },
+  {
+   "module": "系统设置",
+   "name": "阈值读取",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "系统设置",
+   "name": "阈值非递减被拒",
+   "ok": true,
+   "detail": "{\"code\": 400, \"msg\": \"\\u9608\\u503c\\u4e0d\\u5408\\u6cd5\\uff0c\\u"
+  },
+  {
+   "module": "系统设置",
+   "name": "合法阈值写入",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "系统设置",
+   "name": "阈值回读",
+   "ok": true,
+   "detail": "{\"code\": 200, \"high\": 90.0, \"mid\": 50.0, \"basic\": 20.0}"
+  },
+  {
+   "module": "题库管理",
+   "name": "题库读取",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "题库管理",
+   "name": "学生上传题库被拒（仅教师）",
+   "ok": true,
+   "detail": "{\"code\": 403, \"msg\": \"\\u9898\\u5e93\\u4ec5\\u5bf9\\u6559\\u5e08\\u"
+  },
+  {
+   "module": "题库管理",
+   "name": "教师上传题库成功",
+   "ok": true,
+   "detail": "{\"code\": 200, \"msg\": \"\\u9898\\u5e93\\u4e0a\\u4f20\\u6210\\u529f\","
+  },
+  {
+   "module": "管理员功能",
+   "name": "用户列表",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "管理员功能",
+   "name": "系统统计",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "管理员功能",
+   "name": "学生访问管理接口被拒",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "module": "模型管理",
+   "name": "模型信息",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "module": "权限隔离",
+   "name": "学生B改A文档被拒",
+   "ok": true,
+   "detail": "{\"code\": 400, \"msg\": \"\\u6587\\u6863\\u4e0d\\u5b58\\u5728\"}"
+  },
+  {
+   "module": "权限隔离",
+   "name": "学生B删A文档被拒",
+   "ok": true,
+   "detail": "{\"code\": 400, \"msg\": \"\\u6587\\u6863\\u4e0d\\u5b58\\u5728\"}"
+  },
+  {
+   "module": "权限隔离",
+   "name": "学生B预览A文档受控",
+   "ok": true,
+   "detail": "HTTP 200"
+  }
+ ]
+}

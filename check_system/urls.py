@@ -108,7 +108,7 @@ urlpatterns = [
 
     #  十一、模型训练API
     # 说明：api/train/ 为兼容保留的别名（前端调用 api/train/start/，
-    # 而 测试代码/08_系统增强功能测试/test_enhancement.py 直接调用 api/train/
+    # 而 evaluation/tests/08_系统增强功能测试/test_enhancement.py 直接调用 api/train/
     # 做非法参数校验），两个入口指向同一视图，不可随意删除
     path('api/train/', views.start_train_api, name='train_api'),                   # 启动模型训练（别名，供测试套件调用）
     path('api/train/start/', views.start_train_api, name='start_train'),           # 启动模型训练（前端入口）
