@@ -19,12 +19,41 @@ from pathlib import Path
 # 项目根目录（manage.py所在目录）
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Django密钥（开发环境使用，生产环境应更换）
-SECRET_KEY = 'django-insecure-test-key'
-# 调试模式（开发时为True，生产环境应设为False）
-DEBUG = True
-# 允许访问的主机（空列表表示仅本机访问，局域网部署时添加内网IP）
-ALLOWED_HOSTS = ['127.0.0.1','10.221.81.7']
+# ── 安全相关配置 ───────────────────────────────────────────────────────────
+# Django 密钥：优先读取环境变量 DJANGO_SECRET_KEY；未设置时从项目根目录的
+# .secret_key 文件读取，文件不存在则随机生成并持久化。
+# 说明：密钥用于签名会话 cookie 与 CSRF token，硬编码的固定值可被用于伪造会话，
+# 因此不允许直接写在代码中；持久化到文件是为了保证服务重启后已有会话不失效。
+def _load_secret_key():
+    key = os.environ.get("DJANGO_SECRET_KEY")
+    if key:
+        return key
+    key_file = BASE_DIR / ".secret_key"
+    if key_file.exists():
+        saved = key_file.read_text(encoding="utf-8").strip()
+        if saved:
+            return saved
+    from django.core.management.utils import get_random_secret_key
+    key = get_random_secret_key()
+    try:
+        key_file.write_text(key, encoding="utf-8")
+    except OSError:
+        pass          # 只读文件系统下退化为进程内临时密钥
+    return key
+
+
+SECRET_KEY = _load_secret_key()
+
+# 调试模式：由环境变量 DJANGO_DEBUG 控制，缺省为开启（便于本机演示与排错）。
+# 部署到对外环境前须设为 0，并同步配置静态文件服务（DEBUG=False 时 Django
+# 不再自动代理 /static/，需由 Nginx 或 WhiteNoise 提供），以及自定义 404/500 页面。
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+
+# 允许访问的主机（含本机与内网地址；对外部署时应改为具体域名）
+ALLOWED_HOSTS = os.environ.get(
+    "DJANGO_ALLOWED_HOSTS",
+    "127.0.0.1,localhost,10.221.81.7,100.95.135.150"
+).split(",")
 
 # 已安装应用
 INSTALLED_APPS = [
@@ -40,6 +69,9 @@ INSTALLED_APPS = [
 # 中间件（请求/响应处理管道）
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',          # 安全相关
+    # 静态文件服务：DEBUG=False 时 Django 不再代理 /static/，由 WhiteNoise 直接托管，
+    # 部署（含答辩现场关 DEBUG）时样式与脚本不会 404。
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',   # 会话支持
     'django.middleware.common.CommonMiddleware',              # 通用处理
     'django.middleware.csrf.CsrfViewMiddleware',              # CSRF防护
@@ -76,6 +108,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',  # 数据库文件路径
+        # 写并发时避免立即报 "database is locked"，等待最多 20 秒
+        'OPTIONS': {'timeout': 20},
     }
 }
 
@@ -100,11 +134,20 @@ STATICFILES_DIRS = [
     BASE_DIR / "static",
     BASE_DIR / "train"  # 训练日志和曲线图目录
 ]
+# collectstatic 的输出目录（DEBUG=False 时由 WhiteNoise 从这里读取并压缩分发）
+STATIC_ROOT = BASE_DIR / "staticfiles_collected"
 
 # 上传文件配置（用户上传的文档存储目录）
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 os.makedirs(MEDIA_ROOT, exist_ok=True)  # 确保目录存在
+
+# 静态文件存储后端：WhiteNoise 压缩存储（无需 manifest，避免模板中硬编码路径失效）。
+# 仅在 DEBUG=False 时生效；开发模式下 Django 仍按 STATICFILES_DIRS 实时读取文件。
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 
 # 默认主键字段类型
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -115,3 +158,41 @@ LOGIN_REDIRECT_URL = '/'
 
 # 会话配置：关闭浏览器后登录状态失效，重新打开需重新登录
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# ── 日志配置 ───────────────────────────────────────────────────────────────
+# 目的：异常不再只靠 print 输出到控制台，而是落盘留存，便于问题回溯。
+# 目录 logs/ 与数据库、媒体文件同级，随项目迁移。
+LOG_DIR = BASE_DIR / "logs"
+LOG_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "[{asctime}] {levelname} {name} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+        "file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOG_DIR / "app.log"),
+            "maxBytes": 5 * 1024 * 1024,     # 单文件 5MB
+            "backupCount": 3,                # 保留 3 个历史文件
+            "encoding": "utf-8",
+            "formatter": "verbose",
+        },
+    },
+    "root": {"handlers": ["console", "file"], "level": "INFO"},
+    "loggers": {
+        # 业务代码统一使用 check_system.* 命名空间，便于按模块过滤
+        "check_system": {"handlers": ["console", "file"], "level": "INFO", "propagate": False},
+        # 第三方库降噪：jieba 初始化会输出大量 DEBUG 日志，污染应用日志
+        "jieba": {"level": "WARNING", "propagate": False},
+    },
+}

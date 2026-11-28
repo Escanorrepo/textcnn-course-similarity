@@ -1,0 +1,116 @@
+{
+ "total": 18,
+ "passed": 18,
+ "failed": [],
+ "ok": true,
+ "records": [
+  {
+   "group": "静态资源",
+   "item": "/static/jquery.min.js",
+   "pass": true,
+   "detail": "HTTP 200 89501B"
+  },
+  {
+   "group": "静态资源",
+   "item": "/static/bootstrap.min.css",
+   "pass": true,
+   "detail": "HTTP 200 121457B"
+  },
+  {
+   "group": "公开页面",
+   "item": "/login/",
+   "pass": true,
+   "detail": "HTTP 200 31978B"
+  },
+  {
+   "group": "公开页面",
+   "item": "/register/",
+   "pass": true,
+   "detail": "HTTP 200 12288B"
+  },
+  {
+   "group": "公开页面",
+   "item": "/forgot_password/",
+   "pass": true,
+   "detail": "HTTP 200 10450B"
+  },
+  {
+   "group": "公开页面",
+   "item": "/agreement/",
+   "pass": true,
+   "detail": "HTTP 200 4973B"
+  },
+  {
+   "group": "公开页面",
+   "item": "/privacy/",
+   "pass": true,
+   "detail": "HTTP 200 5609B"
+  },
+  {
+   "group": "登录",
+   "item": "登录跳转主界面",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "group": "主界面",
+   "item": "主界面渲染",
+   "pass": true,
+   "detail": "325778B"
+  },
+  {
+   "group": "主界面",
+   "item": "资源 /static/jquery.min.js",
+   "pass": true,
+   "detail": "HTTP 200 89501B"
+  },
+  {
+   "group": "JSON 接口",
+   "item": "/api/docs/",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "group": "JSON 接口",
+   "item": "/api/records/",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "group": "JSON 接口",
+   "item": "/api/model_info/",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "group": "JSON 接口",
+   "item": "/api/question_bank/",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "group": "JSON 接口",
+   "item": "/api/threshold/",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "group": "JSON 接口",
+   "item": "/api/folders/",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "group": "查重链路",
+   "item": "两两比对",
+   "pass": true,
+   "detail": "相似度=0.3311 等级=低相似 片段=0"
+  },
+  {
+   "group": "阈值设置",
+   "item": "阈值读取",
+   "pass": true,
+   "detail": "high=82.0 mid=72.0 basic=58.0"
+  }
+ ]
+}

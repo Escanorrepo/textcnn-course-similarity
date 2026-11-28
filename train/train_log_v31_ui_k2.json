@@ -1,0 +1,33 @@
+{
+  "config": {
+    "epochs": 2,
+    "lr": 0.001,
+    "no_single": false,
+    "no_avgpool": false,
+    "no_norm": true,
+    "loss": "mse",
+    "tag": "ui_k2",
+    "filter": "2",
+    "stop": false
+  },
+  "epochs": [
+    {
+      "epoch": 1,
+      "loss": 0.1967,
+      "dev_loss": 0.2573,
+      "train_acc": 0.707,
+      "dev_acc": 0.6151
+    },
+    {
+      "epoch": 2,
+      "loss": 0.1739,
+      "dev_loss": 0.23,
+      "train_acc": 0.7584,
+      "dev_acc": 0.6644
+    }
+  ],
+  "run_dir": "训练TextCNNv3.1模型_k2_20261127_111352",
+  "best_acc": 0.6644,
+  "best_epoch": 2,
+  "seconds": 46.8
+}

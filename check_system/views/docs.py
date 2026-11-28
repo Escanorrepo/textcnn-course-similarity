@@ -6,6 +6,10 @@
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # ── 一、文档上传 ────────────────────────────────────────────────────────
 @csrf_exempt
@@ -21,6 +25,10 @@ def upload_file(request):
 
     if file.size > 50 * 1024 * 1024:
         return JsonResponse({"code": 400, "msg": "文件过大，限制50MB以内"})
+    if file.size == 0:
+        # 空文件不进入后续流程：空文档无法提取文本，查重时语义分支会静默归零，
+        # 且在列表中与正常文档无法区分，故在上传阶段直接拒绝。
+        return JsonResponse({"code": 400, "msg": "文件内容为空，请上传有效文档"})
 
     name_part, ext = os.path.splitext(file.name)
     ext = ext.lower()
@@ -83,8 +91,11 @@ def upload_file(request):
             folder=target_folder,
         )
         OperationLog.objects.create(user=request.user, action="上传文档", detail=f"上传文档: {file.name}")
+        logger.info("上传文档 用户=%s 文件=%s 大小=%.1fKB", request.user.username, save_name, file.size / 1024)
         return JsonResponse({"code": 200, "msg": "上传成功"})
     except Exception as e:
+        # 上传失败可能来自格式解析、落盘或入库，记录堆栈以定位具体环节
+        logger.exception("上传失败: %s", e)
         print("上传失败:", traceback.format_exc())
         if os.path.exists(save_path):
             os.remove(save_path)
@@ -96,7 +107,8 @@ def upload_file(request):
 def get_docs(request):
     """获取文档列表API：支持文件夹筛选、关键词搜索、排序"""
     folder_id = request.GET.get("folder_id")  # 不传(None)=“全部文档”聚合视图
-    base_qs = Document.objects.filter(is_deleted=False)
+    # 预取 folder 外键：列表项需展示所属文件夹名称，避免逐行查询
+    base_qs = Document.objects.select_related("folder").filter(is_deleted=False)
     if folder_id is None:
         # 全部文档：教师按全局/本人视图，普通用户只看自己上传的 → 账号文件隔离
         docs = filter_by_user(request, base_qs)
@@ -105,8 +117,10 @@ def get_docs(request):
         docs = visible_documents(request, base_qs)
         if folder_id == "null" or folder_id == "":
             docs = docs.filter(folder__isnull=True)
+        elif not str(folder_id).isdigit():
+            return JsonResponse({"code": 400, "msg": "folder_id 非法，应为数字"})
         else:
-            docs = docs.filter(folder_id=folder_id)
+            docs = docs.filter(folder_id=int(folder_id))
     docs = docs.order_by("-upload_time")
     data = []
     for doc in docs:
@@ -142,6 +156,7 @@ def preview_doc(request):
         except Document.DoesNotExist:
             return JsonResponse({"code": 400, "msg": "文档不存在"})
         except Exception as e:
+            logger.exception("预览文档失败 doc_id=%s: %s", doc_id, e)
             return JsonResponse({"code": 500, "msg": f"预览失败：{str(e)}"})
     return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
 
@@ -193,6 +208,7 @@ def rename_doc(request):
     except Document.DoesNotExist:
         return JsonResponse({"code": 400, "msg": "文档不存在"})
     except Exception as e:
+        logger.exception("重命名文档失败 doc_id=%s 新名=%s: %s", doc_id, new_name, e)
         return JsonResponse({"code": 500, "msg": str(e)})
 
 
@@ -216,6 +232,7 @@ def batch_delete_docs(request):
         OperationLog.objects.create(user=request.user, action="批量删除文档", detail=f"批量删除{count}个文档")
         return JsonResponse({"code": 200, "msg": "批量删除成功"})
     except Exception as e:
+        logger.exception("批量删除文档失败: %s", e)
         return JsonResponse({"code": 500, "msg": f"删除失败：{str(e)}"})
 
 
@@ -236,6 +253,8 @@ def set_doc_tag(request):
         return JsonResponse({"code": 200, "msg": "标签保存成功"})
     except Document.DoesNotExist:
         return JsonResponse({"code": 404, "msg": "文档不存在"})
+    except ValueError:
+        return JsonResponse({"code": 400, "msg": "doc_id 非法，应为数字"})
 
 
 @csrf_exempt

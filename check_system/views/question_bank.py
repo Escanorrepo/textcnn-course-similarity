@@ -6,6 +6,10 @@
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # ── 一、题库列表 ────────────────────────────────────────────────────────
 @login_required
@@ -64,6 +68,7 @@ def upload_question_bank(request):
         OperationLog.objects.create(user=request.user, action="上传题库", detail=f"上传题库文档：{file.name}（{len(text)}字）")
         return JsonResponse({"code": 200, "msg": "题库上传成功", "id": new_id, "char_count": len(text)})
     except Exception as e:
+        logger.exception("题库上传失败 用户=%s: %s", getattr(request.user, "username", "?"), e)
         return JsonResponse({"code": 500, "msg": f"上传失败：{str(e)}"})
 
 
@@ -108,7 +113,9 @@ def delete_question_bank(request):
     try:
         data = _load_json_body(request)
         qid = data.get("id")
-    except Exception:
+    except Exception as exc:
+        # JSON 体解析失败时回退表单参数（正常兼容路径，DEBUG 级留痕）
+        logger.debug("删除题库：JSON 解析失败，回退表单参数: %s", exc)
         qid = request.POST.get("id")
     if not qid:
         return JsonResponse({"code": 400, "msg": "缺少题库ID"})
@@ -126,8 +133,9 @@ def delete_question_bank(request):
             if os.path.exists(fpath):
                 try:
                     os.remove(fpath)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    # 文件删除失败不阻断题库条目删除，但必须留痕（残留文件会占空间）
+                    logger.warning("题库条目已删除，但文件删除失败 fpath=%s: %s", fpath, exc)
     _save_question_bank(new_items, request.user.id)
     OperationLog.objects.create(user=request.user, action="删除题库", detail=f"删除题库ID：{qid}")
     return JsonResponse({"code": 200, "msg": "题库已删除"})
@@ -147,7 +155,8 @@ def update_question_bank(request):
         qid = data.get("id")
         name = data.get("name", "").strip()
         content = data.get("content", "")
-    except Exception:
+    except Exception as exc:
+        logger.debug("编辑题库：JSON 解析失败，回退表单参数: %s", exc)
         qid = request.POST.get("id")
         name = request.POST.get("name", "").strip()
         content = request.POST.get("content", "")
@@ -169,8 +178,9 @@ def update_question_bank(request):
     _save_question_bank(items, request.user.id)
     try:
         OperationLog.objects.create(user=request.user, action="编辑题库", detail=f"编辑题库ID：{qid}，名称：{name}")
-    except Exception:
-        pass
+    except Exception as exc:
+        # 操作日志写入失败不影响业务结果，但需留痕以便审计缺口可查
+        logger.warning("编辑题库成功，但操作日志写入失败 qid=%s: %s", qid, exc)
     return JsonResponse({"code": 200, "msg": "修改成功", "char_count": len(content)})
 
 

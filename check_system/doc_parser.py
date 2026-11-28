@@ -14,6 +14,10 @@ import os
 from docx import Document
 import fitz  # PyMuPDF，用于解析 PDF 文件
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # ── 一、.doc 解析方案A：内置 antiword（doc2txt，免装Word） ──────────────────────
 def _extract_doc_by_doc2txt(file_path):
@@ -69,18 +73,19 @@ def _extract_doc_by_word(file_path):
         text = doc.Content.Text
         return text
     except Exception as e:
+        logger.warning("Word COM 回退解析失败 fpath=%s: %s", file_path, e)
         raise ValueError(f"Word 回退解析失败：{str(e)}")
     finally:
         if doc is not None:
             try:
                 doc.Close(False)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("关闭 Word 文档失败（不影响解析结果）: %s", exc)
         if word is not None:
             try:
                 word.Quit()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("退出 Word 进程失败（可能残留后台进程）: %s", exc)
 
 
 # ── 三、.docx 解析（python-docx，含表格文本） ─────────────────────────────────
@@ -111,6 +116,7 @@ def extract_doc_text(file_path):
             return text
         errors.append("doc2txt 返回空文本")
     except Exception as e:
+        logger.warning("doc2txt 解析失败，将回退 Word COM fpath=%s: %s", file_path, e)
         errors.append(f"doc2txt: {str(e)}")
 
     # 方案2：回退到本机 Word COM
@@ -120,6 +126,7 @@ def extract_doc_text(file_path):
             return text
         errors.append("Word COM 返回空文本")
     except Exception as e:
+        logger.warning("Word COM 解析失败 fpath=%s: %s", file_path, e)
         errors.append(f"Word COM: {str(e)}")
 
     # 两种方案都失败
@@ -169,6 +176,7 @@ def extract_file_text(file_path):
                 full_text.append(page.get_text())
             return "\n".join(full_text)
         except Exception as e:
+            logger.warning("PDF 解析失败 fpath=%s: %s", file_path, e)
             raise ValueError(f"PDF 文件解析失败：{str(e)}")
 
     # ---- 纯文本文件（.txt）解析 ----

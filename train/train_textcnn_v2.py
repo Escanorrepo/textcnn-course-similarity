@@ -22,6 +22,7 @@
 import os
 import sys
 import json
+import time
 import jieba
 import torch
 import torch.nn as nn
@@ -48,13 +49,13 @@ os.makedirs(SAVE_DIR, exist_ok=True)
 os.makedirs(LOG_DIR, exist_ok=True)
 
 # ── 超参数配置 ───────────────────────────────────────────────────────
-VOCAB_SIZE = 10000      # 词表大小（取词频最高的前N个词）
+VOCAB_SIZE = int(os.environ.get("TXTCNN_VOCAB_SIZE", 30000))  # 词表大小；复现论文 v2 基线时设 TXTCNN_VOCAB_SIZE=10000
 EMBED_DIM = 128         # 词向量维度
 NUM_FILTERS = 64        # 每种卷积核的滤波器数量
 DROPOUT = 0.3           # Dropout比率
 MAX_SEQ_LEN = 32        # 最大序列长度（超过截断，不足补0）
 BATCH_SIZE = 64         # 批次大小
-EPOCHS = 10             # 训练轮数
+EPOCHS = 30             # 训练轮数（默认与当前最优配置一致：v3.1 线上权重为 30 轮）
 LR = 0.001              # 学习率
 # 自动选择设备：有GPU用CUDA，否则用CPU
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -434,7 +435,10 @@ def main():
     print(f"[Data] 训练集: {len(train_pairs)}, 验证集: {len(dev_pairs)}")
 
     # 2. 训练Word2Vec
+    t_w2v_start = time.time()
     w2v_model = train_word2vec(train_pairs, dev_pairs)
+    w2v_seconds = round(time.time() - t_w2v_start, 1)
+    print(f"[Timing] Word2Vec 训练耗时: {w2v_seconds} 秒")
 
     # 3. 构建词表
     word2id, embedding_matrix = build_vocab(train_pairs, dev_pairs, w2v_model)
@@ -458,6 +462,7 @@ def main():
     optimizer = optim.Adam(model.parameters(), lr=LR)
 
     # 6. 训练循环
+    t_train_start = time.time()
     best_acc = 0.0
     loss_list, acc_list = [], []
     val_loss_list, val_acc_list = [], []
@@ -482,6 +487,8 @@ def main():
             torch.save({
                 "model_state_dict": model.state_dict(),
                 "vocab_size": len(word2id),
+                "vocab_file": "vocab.json",                  # 权重自带词表文件名，加载时同源匹配
+                "arch": "v2",
                 "embed_dim": EMBED_DIM,
                 "filter_sizes": FILTER_SIZES,
                 "num_filters": NUM_FILTERS,
@@ -492,6 +499,8 @@ def main():
             print(f"  -> 保存最佳模型 (Val Acc: {best_acc:.4f})")
 
     # 7. 绘制曲线
+    train_seconds = round(time.time() - t_train_start, 1)
+    print(f"[Timing] TextCNN 训练耗时: {train_seconds} 秒（{EPOCHS} epoch）")
     draw_curves(loss_list, acc_list, val_loss_list, val_acc_list, FILTER_TAG)
 
     # 8. 保存训练日志JSON（供前端"查看训练曲线图"功能读取）
@@ -504,6 +513,11 @@ def main():
         "filter_sizes": FILTER_SIZES,
         "epochs": EPOCHS,
         "lr": LR,
+        "timing": {
+            "word2vec_sec": w2v_seconds,
+            "train_sec": train_seconds,
+            "total_sec": round(w2v_seconds + train_seconds, 1),
+        },
     }
     tag_log_path = os.path.join(BASE_DIR, "train", f"train_log_{FILTER_TAG}.json")
     with open(tag_log_path, "w", encoding="utf-8") as f:

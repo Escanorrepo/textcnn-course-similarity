@@ -116,4 +116,8 @@ urlpatterns = [
     path('api/operation_logs/', views.get_operation_logs, name='operation_logs'),  # 操作日志列表
     path('api/export_operation_logs/', views.export_operation_logs, name='export_operation_logs'),  # 导出操作日志
     path('api/login_logs/', views.get_login_logs, name='login_logs'),              # 登录日志列表
+
+    #  十三、运维API
+    path('api/health/', views.health, name='health'),                              # 健康检查（探活，无需登录）
+    path('api/metrics/', views.metrics, name='metrics'),                            # 运行指标（模型/缓存/耗时）
 ]

@@ -1,0 +1,136 @@
+{
+  "bank_file": "config/question_bank.json",
+  "bank_items": 1,
+  "bank_lines": 11,
+  "impl": "check_system.views.common.mask_question_lines",
+  "length_preserved": true,
+  "header_total": 2,
+  "header_masked": 2,
+  "question_total": 9,
+  "question_masked": 9,
+  "question_recall_pct": 100.0,
+  "answer_total": 6,
+  "answer_kept": 5,
+  "answer_masked": 1,
+  "rows": [
+    {
+      "line_no": 1,
+      "kind": "头部",
+      "masked": true,
+      "orig": "云计算技术作业",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 2,
+      "kind": "头部",
+      "masked": true,
+      "orig": "班级：人工智能255（专升本） 姓名：张三 序号：01",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 3,
+      "kind": "题目",
+      "masked": true,
+      "orig": "1.简述云计算的定义。",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 4,
+      "kind": "题目",
+      "masked": true,
+      "orig": "请简述云计算的特点。",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 5,
+      "kind": "题目",
+      "masked": true,
+      "orig": "简述IaaS、PaaS、SaaS云计算平台的区别。",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 6,
+      "kind": "题目",
+      "masked": true,
+      "orig": "4.简述OpenStack中核心组件Keystone、Nova、Glance、Neutron的功能。",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 7,
+      "kind": "题目",
+      "masked": true,
+      "orig": "5.在VMware虚拟机中，如果宿主主机物理网络的网段为172.10.0.0/24，那么在桥接模式下虚拟机所在的网段是多少？",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 8,
+      "kind": "题目",
+      "masked": true,
+      "orig": "6.在VMware虚拟机中，如果NAT模式虚拟网络的网段为172.10.0.0/24，那么默认的NAT网关是多少？",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 9,
+      "kind": "题目",
+      "masked": true,
+      "orig": "7.在VMware虚拟机中，如果仅主机模式虚拟网络的网段为10.0.0.0/24，那么宿主机中虚拟网卡VMnet1的默认IP地址是多少？",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 10,
+      "kind": "题目",
+      "masked": true,
+      "orig": "8.openEuler操作系统与openEuler开源社区的关系是什么？",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 11,
+      "kind": "题目",
+      "masked": true,
+      "orig": "9.openEuler操作系统的超级用户的用户名是什么？",
+      "masked_preview": "(整行变为空格)"
+    },
+    {
+      "line_no": 12,
+      "kind": "答案",
+      "masked": false,
+      "orig": "答：云计算是一种通过网络按需提供可配置计算资源的服务模式，具有弹性伸缩、按量付费的特点。",
+      "masked_preview": "答：云计算是一种通过网络按需提供可配置计算资源的服务模式，具"
+    },
+    {
+      "line_no": 13,
+      "kind": "答案",
+      "masked": false,
+      "orig": "答：云计算具有虚拟化、高可靠性、通用性、高可扩展性和按需服务等特点。",
+      "masked_preview": "答：云计算具有虚拟化、高可靠性、通用性、高可扩展性和按需服务"
+    },
+    {
+      "line_no": 14,
+      "kind": "答案",
+      "masked": false,
+      "orig": "答：IaaS提供基础设施，PaaS提供平台，SaaS提供软件，三者依次向上封装。",
+      "masked_preview": "答：IaaS提供基础设施，PaaS提供平台，SaaS提供软件"
+    },
+    {
+      "line_no": 15,
+      "kind": "答案",
+      "masked": false,
+      "orig": "答：Keystone负责身份认证，Nova负责计算，Glance负责镜像，Neutron负责网络。",
+      "masked_preview": "答：Keystone负责身份认证，Nova负责计算，Glan"
+    },
+    {
+      "line_no": 16,
+      "kind": "答案",
+      "masked": false,
+      "orig": "答：桥接模式下虚拟机与宿主机处于同一网段，因此为172.10.0.0/24。",
+      "masked_preview": "答：桥接模式下虚拟机与宿主机处于同一网段，因此为172.10"
+    },
+    {
+      "line_no": 17,
+      "kind": "答案",
+      "masked": true,
+      "orig": "答：简述云计算的定义，还应包括资源池化和服务可度量两个特征。",
+      "masked_preview": "(整行变为空格)"
+    }
+  ]
+}

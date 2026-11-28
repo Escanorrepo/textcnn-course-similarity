@@ -6,6 +6,10 @@
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # ── 一、文件夹查询 ───────────────────────────────────────────────────────
 @login_required
@@ -23,8 +27,9 @@ def get_folders(request):
             data.append({"id": f.id, "name": f.name, "count": f.documents.count(), "is_public": True, "is_owner": False, "owner": f.user.username if f.user else ""})
         return JsonResponse({"code": 200, "data": data})
     except Exception as e:
-        import traceback
-        return JsonResponse({"code": 500, "msg": str(e), "trace": traceback.format_exc(), "data": []})
+        # 堆栈只进服务端日志，不再随响应返回给浏览器（避免暴露内部路径与代码结构）
+        logger.exception("获取文件夹列表失败 用户=%s: %s", getattr(request.user, "username", "?"), e)
+        return JsonResponse({"code": 500, "msg": str(e), "data": []})
 
 
 # ── 二、文件夹创建 / 重命名 / 删除 ────────────────────────────────────────────

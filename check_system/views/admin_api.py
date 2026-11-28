@@ -6,6 +6,10 @@
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # ── 一、操作日志（查询 / 导出） ───────────────────────────────────────────────
 @login_required
@@ -263,6 +267,7 @@ def create_teacher(request):
         OperationLog.objects.create(user=request.user, action="用户管理", detail=f"创建教师账号：{username}")
         return JsonResponse({"code": 200, "msg": "教师账号创建成功"})
     except Exception as e:
+        logger.exception("创建教师账号失败 username=%s: %s", username, e)
         return JsonResponse({"code": 500, "msg": f"创建失败：{str(e)}"})
 
 
@@ -274,7 +279,9 @@ def admin_all_docs(request):
     if not request.user.is_staff:
         return JsonResponse({"code": 403, "msg": "无权限"})
     try:
-        docs = Document.objects.filter(is_deleted=False).order_by("-upload_time")
+        # 预取 folder 与 user：循环内读取 d.folder.name / 归属人，避免 N+1
+        docs = Document.objects.select_related("folder", "user").filter(
+            is_deleted=False).order_by("-upload_time")
         data = []
         for d in docs:
             data.append({
@@ -288,6 +295,7 @@ def admin_all_docs(request):
             })
         return JsonResponse({"code": 200, "data": data})
     except Exception as e:
+        logger.exception("管理员获取全部文档失败: %s", e)
         return JsonResponse({"code": 500, "msg": str(e), "data": []})
 
 

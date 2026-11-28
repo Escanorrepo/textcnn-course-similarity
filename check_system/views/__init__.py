@@ -12,3 +12,4 @@ from .question_bank import *  # noqa: F401,F403
 from .folder import *  # noqa: F401,F403
 from .profile_api import *  # noqa: F401,F403
 from .admin_api import *  # noqa: F401,F403
+from .health import *  # noqa: F401,F403

@@ -4,6 +4,8 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+# SBERT 外部基线独立环境（论文实验用，不入版本库）
+.venv_sbert/
 
 # Django
 db.sqlite3
@@ -18,6 +20,12 @@ model_save/
 dataset/
 media/
 train/train_logs/
+train/train_runs/     # 训练归档（实验数据，保留在本地，不入版本库）
+作业域数据/           # 原始作业语料（实验数据，保留在本地）
+staticfiles_collected/ # collectstatic 产物（可重新生成）
+experiments/*/runs/   # 对照实验运行产物（实验数据，保留在本地）
+experiments/*/models/
+experiments/*/cache/
 
 # OS
 .DS_Store
@@ -26,3 +34,9 @@ Thumbs.db
 # 本地敏感/临时
 *.tmp
 check_system/migrations/__pycache__/
+测试代码/*/temp/         # 测试过程产生的临时大文件（按需重新生成）
+测试代码/*/_report/
+
+# 运行期日志与本地密钥（不应进入版本库）
+logs/
+.secret_key

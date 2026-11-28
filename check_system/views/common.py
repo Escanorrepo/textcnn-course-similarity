@@ -25,7 +25,10 @@ from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 import subprocess
+import threading
 import traceback
+import time
+import functools
 from difflib import SequenceMatcher
 from threading import Thread
 from datetime import datetime
@@ -41,35 +44,128 @@ from reportlab.pdfbase.ttfonts import TTFont
 # ── 依赖导入：本项目内部模块（模型 / 解析 / 预处理 / 相似度 / 网络） ─────────────────────
 from ..models import Document, DetectRecord, UserProfile, OperationLog, Folder, Announcement, LoginLog
 from ..doc_parser import extract_file_text
-from ..text_preprocess import seg_text, filter_stopwords, clean_text
-from ..similarity import calc_cosine_similarity, calc_tfidf_similarity, find_common_segments_with_pos
+from ..text_preprocess import seg_text, filter_stopwords, clean_text, seg_text_full
+from ..similarity import (calc_cosine_similarity, calc_tfidf_similarity,
+                          find_common_segments_with_pos, find_common_segments_vectorized)
 from ..textcnn_model import TextCNN
+from ..textcnn_model_v3 import TextCNNv3
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 # ── 全局状态：训练标记 / 阈值 / 模型变量 / 路径常量 ─────────────────────────────────
 TRAIN_FINISHED = True
+# 最近一次训练的结论：是否上线、新/旧验证准确率、上线权重文件名（供前端展示）
+TRAIN_RESULT = {}
 
 # 相似度四档阈值（可在前端“比对阈值”中自定义并持久化到 config）
 SIM_THRESHOLD = {
-    "high": 0.7,    # >= 此值为高度相似
-    "mid": 0.4,     # >= 此值且 < high 为轻度相似
-    "basic": 0.2,   # >= 此值且 < mid 为基本相似
+    "high": 0.82,   # >= 此值为高度相似
+    "mid": 0.72,    # >= 此值且 < high 为轻度相似
+    "basic": 0.58,  # >= 此值且 < mid 为基本相似
                     # < basic 为低相似
 }
+# 说明：该默认值随融合权重同步标定。语义分支输出集中在 0.90~0.97，权重取 0.45 时
+# 综合分整体上移，若沿用 0.70/0.40/0.20 会使 63% 的样本落入「高度相似」，四档退化为两档。
+# 上表按域内标注集的分位分布确定（高度≈P85、轻度≈P50、基本≈P25）。
+# 用户自定义阈值存于各自配置文件，不受此默认值影响。
 
 
 # 模型与训练脚本路径（全部基于 BASE_DIR，避免硬编码）
 BASE_DIR = settings.BASE_DIR
 MODEL_SAVE_DIR = os.path.join(BASE_DIR, "model_save")
-VOCAB_PATH = os.path.join(MODEL_SAVE_DIR, "vocab.json")
-# 默认加载卷积核[2,3,4]的最佳模型
-DEFAULT_MODEL_PATH = os.path.join(MODEL_SAVE_DIR, "textcnn_best_2_3_4.pth")
-TRAIN_SCRIPT = os.path.join(BASE_DIR, "train", "train_textcnn_v2.py")
+DEFAULT_VOCAB_PATH = os.path.join(MODEL_SAVE_DIR, "vocab.json")
+VOCAB_PATH = DEFAULT_VOCAB_PATH
+DEFAULT_MODEL_PATH = os.path.join(MODEL_SAVE_DIR, "textcnn_v31_best.pth")
+# 训练上线指针：记录“当前对外提供推理服务”的权重。存在且文件有效时优先于默认权重，
+# 便于训练后择优上线，同时保留 textcnn_v31_best.pth 作为论文/回退基线，不被覆盖。
+ACTIVE_MODEL_FILE = os.path.join(MODEL_SAVE_DIR, "active_model.json")
+# 训练脚本改用 v3.1（与线上权重同架构；--filter 支持 [2]/[2,3]/[2,3,4]）
+TRAIN_SCRIPT = os.path.join(BASE_DIR, "train", "train_v31.py")
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model = None
 word2id = None
 model_config = {}
 MAX_SEQ_LEN = 32
+# 语义分支分词模式：v3 架构=True（保留单字与停用词），v2 架构=False（沿用旧逻辑）
+SEMANTIC_FULL_CUT = False
+# 长文本分块参数：语义特征在超过 MAX_SEQ_LEN 时按窗口切分，最多取 CHUNK_MAX 块后取均值。
+# 取 12 的依据：1800 字作业约 700 词，12 块可覆盖约 55% 文本，批量前向耗时与单块相当（实测 3ms）。
+CHUNK_MAX = 12
+
+# ── 运行指标（供 /api/metrics/ 暴露，进程内累计，重启清零） ────────────────────
+# 目的：性能优化不能只靠"感觉快了"，需要一个可查询的客观口径。
+# 只记录两两/全库查重的耗时分位与次数，不记录任何文档内容。
+_START_TS = time.time()
+_METRICS_LOCK = threading.Lock()
+_METRICS = {
+    "detect_count": 0,        # 累计查重次数
+    "detect_total_ms": 0.0,   # 累计耗时
+    "detect_max_ms": 0.0,     # 单次最大耗时
+    "detect_last_ms": 0.0,    # 最近一次耗时
+    "detect_samples": [],     # 最近 200 次耗时样本（用于分位）
+}
+
+
+def record_detect_time(elapsed_ms):
+    """记录一次查重耗时（毫秒）。由 detect 视图在业务完成后调用。"""
+    with _METRICS_LOCK:
+        _METRICS["detect_count"] += 1
+        _METRICS["detect_total_ms"] += elapsed_ms
+        _METRICS["detect_max_ms"] = max(_METRICS["detect_max_ms"], elapsed_ms)
+        _METRICS["detect_last_ms"] = elapsed_ms
+        samples = _METRICS["detect_samples"]
+        samples.append(elapsed_ms)
+        if len(samples) > 200:
+            del samples[:-200]
+
+
+def metrics_snapshot():
+    """返回运行指标快照：查重次数/平均/最大值/P95 + 题库缓存命中率。"""
+    with _METRICS_LOCK:
+        n = _METRICS["detect_count"]
+        total = _METRICS["detect_total_ms"]
+        mx = _METRICS["detect_max_ms"]
+        last = _METRICS["detect_last_ms"]
+        samples = sorted(_METRICS["detect_samples"])
+
+    def pct(p):
+        if not samples:
+            return None
+        idx = min(len(samples) - 1, int(round((len(samples) - 1) * p)))
+        return round(samples[idx], 1)
+
+    cache = _qb_norm_list_cached.cache_info()
+    hits, misses = cache.hits, cache.misses
+    hit_rate = round(hits / (hits + misses), 4) if (hits + misses) else None
+
+    return {
+        "uptime_seconds": round(time.time() - _START_TS, 1),
+        "detect": {
+            "count": n,
+            "avg_ms": round(total / n, 1) if n else None,
+            "max_ms": round(mx, 1) if n else None,
+            "last_ms": round(last, 1) if n else None,
+            "p50_ms": pct(0.50),
+            "p95_ms": pct(0.95),
+            "sample_size": len(samples),
+        },
+        "question_bank_cache": {
+            "hits": hits, "misses": misses,
+            "hit_rate": hit_rate,
+            "entries": cache.currsize, "capacity": cache.maxsize,
+        },
+        "model": {
+            "loaded": model is not None,
+            "arch": (model_config or {}).get("arch", "unknown"),
+            "vocab_size": (model_config or {}).get("vocab_size"),
+            "max_seq_len": MAX_SEQ_LEN,
+            "semantic_cut_full": SEMANTIC_FULL_CUT,
+            "device": str(device),
+        },
+    }
 
 
 # ── 题库大全：存储路径与题目归一化正则 ─────────────────────────────────────
@@ -120,6 +216,7 @@ __all__ = [
     "User",
     "UserProfile",
     "VOCAB_PATH",
+    "extract_record_ids",
     "_QB_FILLER",
     "_QB_NUM_PREFIX",
     "_QB_PUNCT",
@@ -132,6 +229,7 @@ __all__ = [
     "_normalize_qb_text",
     "_qb_line_norm",
     "_qb_norm_list",
+    "_qb_norm_list_cached",
     "_save_question_bank",
     "authenticate",
     "calc_cosine_similarity",
@@ -149,6 +247,7 @@ __all__ = [
     "filter_by_user",
     "filter_stopwords",
     "find_common_segments_with_pos",
+    "find_common_segments_vectorized",
     "get_level_by_threshold",
     "get_model_info",
     "get_repeat_segments",
@@ -164,6 +263,7 @@ __all__ = [
     "logout",
     "manage_documents",
     "mask_question_lines",
+    "metrics_snapshot",
     "model",
     "model_config",
     "models",
@@ -173,6 +273,7 @@ __all__ = [
     "re",
     "redirect",
     "render",
+    "record_detect_time",
     "seg_text",
     "seg_texts",
     "set_threshold",
@@ -207,8 +308,9 @@ def local_str(dt, fmt="%Y-%m-%d %H:%M:%S"):
     try:
         if timezone.is_aware(dt):
             dt = timezone.localtime(dt)  # 按 settings.TIME_ZONE=Asia/Shanghai 转为北京时间
-    except Exception:
-        pass
+    except Exception as exc:
+        # 非预期的时间类型（如自定义对象）在展示层降级为原值，留痕便于排查数据来源
+        logger.debug("local_str 时间转换失败，按原值输出: %s", exc)
     return dt.strftime(fmt)
 
 
@@ -265,9 +367,33 @@ def _load_json_body(request):
     try:
         if request.body:
             return json.loads(request.body) or {}
-    except Exception:
-        pass
+    except Exception as exc:
+        # 合法但不规范的请求体（非 JSON）：回退表单解析。DEBUG 级留痕，避免刷屏
+        logger.debug("请求体非合法 JSON，回退表单解析: %s", exc)
     return request.POST.dict() if request.POST else {}
+
+
+def extract_record_ids(request):
+    """从请求中提取记录ID列表：支持 JSON {ids:[...]}、表单 ids/ids[]、GET ?ids=1,2"""
+    raw = []
+    try:
+        if request.method == "POST":
+            if "application/json" in (request.content_type or ""):
+                raw = _load_json_body(request).get("ids") or []
+            else:
+                raw = request.POST.getlist("ids[]") or request.POST.getlist("ids")
+        else:
+            raw = request.GET.get("ids", "").split(",")
+    except Exception as exc:
+        # 参数格式异常时按空列表处理，避免影响后续批量操作的整体响应
+        logger.warning("批量操作 ID 解析失败，按空列表处理: %s", exc)
+        raw = []
+    ids = []
+    for item in raw:
+        s = str(item).strip()
+        if s.isdigit():
+            ids.append(int(s))
+    return ids
 
 
 # ── 二、相似度等级判定 ───────────────────────────────────────────────────────
@@ -289,24 +415,33 @@ def get_level_by_threshold(sim_score, user_id=None):
 # ── 三、词表加载与文本编码 ─────────────────────────────────────────────────────
 
 
-def load_vocab():
-    """加载词表文件（vocab.json），返回词到ID的映射字典"""
-    global word2id
-    if not os.path.exists(VOCAB_PATH):
+def load_vocab(path=None):
+    """加载词表文件，返回词到ID的映射字典。
+    path 缺省时使用 VOCAB_PATH；加载 v3 模型时会传入权重中记录的词表文件，
+    以保证词表与模型严格对应（v2 架构不含单字，v3 架构含单字；词表规模以权重
+    内记录的 vocab_size 为准，当前训练脚本与线上权重均为 30000，旧 v2 权重为 10000）。"""
+    global word2id, VOCAB_PATH
+    use_path = path or VOCAB_PATH
+    if not os.path.exists(use_path):
         word2id = None
         return None
-    with open(VOCAB_PATH, "r", encoding="utf-8") as f:
+    with open(use_path, "r", encoding="utf-8") as f:
         word2id = json.load(f)
+    if path:
+        VOCAB_PATH = path
     return word2id
 
 
 def text_to_ids(text, max_len=32):
-    """文本转token id，用词表映射"""
+    """文本转 token id。
+    语义分支的分词方式随模型架构切换：
+      · v3 架构：保留单字词与停用词（seg_text_full），与训练侧完全一致；
+      · v2 架构：沿用 filter_stopwords(seg_text(...))，保持旧权重行为不变。"""
     if word2id is None:
         load_vocab()
     if word2id is None:
         return [0] * max_len
-    words = filter_stopwords(seg_text(text))
+    words = seg_text_full(text) if SEMANTIC_FULL_CUT else filter_stopwords(seg_text(text))
     ids = [word2id.get(w, 1) for w in words]
     if len(ids) > max_len:
         ids = ids[:max_len]
@@ -318,68 +453,195 @@ def text_to_ids(text, max_len=32):
 # ── 四、TextCNN 模型加载与特征推理 ─────────────────────────────────────────────
 
 
-def load_model():
-    """加载训练好的TextCNN模型权重到内存，支持CPU/GPU自动选择"""
-    global model, model_config, MAX_SEQ_LEN
-    load_vocab()
+def _load_vocab_for_checkpoint(checkpoint):
+    """加载与权重严格对应的词表。
 
-    model_path = DEFAULT_MODEL_PATH
+    优先使用权重内记录的 vocab_file（训练时一并产出），保证「模型结构」与
+    「词表规模」同源；权重未记录词表文件名时回落默认 vocab.json。
+    回落时先清空全局 word2id，避免沿用上一个已加载模型的词表——
+    词表规模与嵌入层不匹配会导致词ID越界，在 GPU 上表现为 CUDA 断言失败。
+    """
+    global word2id
+    word2id = None
+    vf = checkpoint.get("vocab_file")
+    target = os.path.join(MODEL_SAVE_DIR, vf) if vf else DEFAULT_VOCAB_PATH
+    if vf and not os.path.exists(target):
+        print(f"[Model] 权重指定的词表不存在（{vf}），回落默认词表")
+        target = DEFAULT_VOCAB_PATH
+    load_vocab(target)
+    return word2id
+
+
+def get_active_model_path():
+    """返回当前应加载的权重路径：优先上线指针，其次默认权重。
+
+    指针文件只允许写 model_save 下的文件名（basename），避免被写成任意路径；
+    指针存在但文件缺失/损坏时回落默认权重，保证服务不会因指针失效起不来。
+    """
+    if os.path.exists(ACTIVE_MODEL_FILE):
+        try:
+            with open(ACTIVE_MODEL_FILE, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+            name = os.path.basename(str(meta.get("path", "")))
+            candidate = os.path.join(MODEL_SAVE_DIR, name)
+            if name and os.path.exists(candidate):
+                return candidate
+            logger.warning("上线指针指向的权重不存在（%s），回落默认权重", name)
+        except Exception as e:
+            logger.exception("读取上线指针失败，回落默认权重: %s", e)
+    return DEFAULT_MODEL_PATH
+
+
+def load_model():
+    """加载训练好的 TextCNN 权重到内存，支持 CPU/GPU 自动选择。
+
+    加载流程：
+        1. 定位权重文件（默认模型优先，兼容旧文件名 textcnn_best.pth）；
+        2. 读取 checkpoint 并判断格式（需含 model_state_dict 元数据）；
+        3. 依据 checkpoint 记录的词表文件加载词表，并校验词表规模；
+        4. 按 checkpoint 声明的架构（v2 / v3）构建网络并载入权重；
+        5. 设置语义分支分词模式（v3 保留单字与停用词，v2 沿用旧逻辑）。
+
+    返回：
+        torch.nn.Module | None：加载成功返回模型实例；文件缺失、格式不兼容或
+        加载异常时返回 None，由调用方（ensure_model）决定降级行为。
+    """
+    global model, model_config, MAX_SEQ_LEN, SEMANTIC_FULL_CUT, word2id
+
+    model_path = get_active_model_path()
     if not os.path.exists(model_path):
-        # 兼容旧模型文件名
         old_path = os.path.join(MODEL_SAVE_DIR, "textcnn_best.pth")
-        if os.path.exists(old_path):
-            model_path = old_path
-        else:
+        if not os.path.exists(old_path):
             model = None
             return None
+        model_path = old_path
 
     try:
         checkpoint = torch.load(model_path, map_location=device)
-        if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
-            # 新格式：包含配置信息
-            model_config = {
-                "vocab_size": checkpoint.get("vocab_size", 10000),
-                "embed_dim": checkpoint.get("embed_dim", 128),
-                "filter_sizes": checkpoint.get("filter_sizes", [2, 3, 4]),
-                "num_filters": checkpoint.get("num_filters", 64),
-                "dropout": checkpoint.get("dropout", 0.3),
-            }
-            MAX_SEQ_LEN = checkpoint.get("max_seq_len", 32)
-            net = TextCNN(**model_config).to(device)
-            net.load_state_dict(checkpoint["model_state_dict"])
-        else:
-            # 旧格式：直接是state_dict（二分类模型，无法用于特征提取）
+        if not (isinstance(checkpoint, dict) and "model_state_dict" in checkpoint):
+            # 旧格式权重直接是 state_dict，不含词表与结构元数据，无法用于特征抽取
+            print("[Model] 权重为旧格式（缺少元数据），无法用于特征抽取")
             model = None
             return None
+
+        model_config = {
+            # 兜底值与当前训练脚本/线上权重一致（30000）；旧权重均在 checkpoint 内自带 vocab_size，不依赖此值
+            "vocab_size": checkpoint.get("vocab_size", 30000),
+            "embed_dim": checkpoint.get("embed_dim", 128),
+            "filter_sizes": checkpoint.get("filter_sizes", [2, 3, 4]),
+            "num_filters": checkpoint.get("num_filters", 64),
+            "dropout": checkpoint.get("dropout", 0.3),
+        }
+        MAX_SEQ_LEN = checkpoint.get("max_seq_len", 32)
+        arch = checkpoint.get("arch", "v2")
+
+        # 词表先行：v3 的嵌入层规模以实际词表为准
+        vocab = _load_vocab_for_checkpoint(checkpoint)
+        vocab = vocab or {}
+        if arch == "v3":
+            if len(vocab) != model_config["vocab_size"]:
+                raise ValueError(
+                    f"词表规模与权重不一致：词表 {len(vocab)} 项，权重声明 "
+                    f"{model_config['vocab_size']} 项；请确认 vocab_file 与 .pth 同源")
+            net = TextCNNv3.from_checkpoint(checkpoint, len(vocab))
+        else:
+            net = TextCNN(**model_config)
+            if len(vocab) and len(vocab) != model_config["vocab_size"]:
+                print(f"[Model] 警告：v2 词表 {len(vocab)} 项与权重声明 "
+                      f"{model_config['vocab_size']} 项不一致，可能出现未登录词")
+
+        # 统一迁移到目标设备：CPU/GPU 混用会在 embedding 索引时触发
+        # "Expected all tensors to be on the same device"
+        net = net.to(device)
+        net.load_state_dict(checkpoint["model_state_dict"])
         net.eval()
+
         model = net
+        SEMANTIC_FULL_CUT = (arch == "v3")
+        model_config["arch"] = arch          # 供模型信息页与运行指标展示
+        model_config["model_file"] = os.path.basename(model_path)
+        model_config["best_acc"] = checkpoint.get("best_acc")
+
+        # 预热：首次 CUDA 前向需初始化上下文并编译 kernel（实测约 170ms）。
+        # 若不在此预热，服务的第一个查重请求将独自承担这段初始化开销，
+        # 表现为"第一次查重很慢、之后很快"。
+        try:
+            _warm = torch.zeros((2, MAX_SEQ_LEN), dtype=torch.long, device=device)
+            with torch.no_grad():
+                net(_warm)
+            if getattr(device, "type", "") == "cuda":
+                torch.cuda.synchronize()
+        except Exception as _warm_err:
+            logger.warning("模型预热失败（不影响功能）: %s", _warm_err)
+
+        print(f"[Model] 已加载 {os.path.basename(model_path)}  arch={arch}  "
+              f"词表={len(vocab)}  设备={device}")
         return model
     except Exception as e:
-        print(f"[Model] 加载失败: {e}")
+        # 模型加载失败会使语义分支静默降级，须留痕以便排查
+        logger.exception("[Model] 加载失败: %s", e)
         traceback.print_exc()
         model = None
         return None
 
 
+_MODEL_LOCK = threading.Lock()
+
+
 def ensure_model():
-    """确保TextCNN模型已加载到内存；返回True=模型可用，False=未训练/加载失败。
-    供各查重接口统一调用，避免业务代码直接操作全局model变量。"""
-    if model is None:
-        load_model()
+    """确保 TextCNN 模型已加载到内存；返回 True=可用，False=未训练或加载失败。
+
+    供各查重接口统一调用，避免业务代码直接操作全局 model 变量。
+    采用双重检查加锁：Django 以多线程方式处理请求，若多个请求同时发现模型未加载，
+    会对同一份权重文件重复读取与构建（单次约 15MB），既浪费内存也可能造成显存抖动。
+    首次检查避免加锁开销，加锁后的二次检查保证只加载一次。
+    """
+    global model
+    if model is not None:
+        return True
+    with _MODEL_LOCK:
+        if model is None:
+            load_model()
     return model is not None
 
 
 def extract_feature(text):
-    """用TextCNN提取文本语义特征向量"""
+    """用TextCNN提取文本语义特征向量（支持长文本分块池化）。
+
+    背景：TextCNN 输入长度固定为 MAX_SEQ_LEN（32 词）。课程作业正文通常数百至
+    数千词，若仅取前 32 词，实际只用到全文的百分之几，且开头多为"班级/姓名/题目"
+    等格式模板，导致不同文档的特征向量高度雷同、余弦接近 1，语义分支失去判别力。
+    实测 1800 字的作业，前 32 词仅占 4.5%，10 组真实作业对的语义相似度全部大于 0.998。
+
+    处理：将全文按 MAX_SEQ_LEN 等间隔切分为至多 CHUNK_MAX 个窗口，覆盖全文，
+    批量前向后对各块特征取平均，得到文档级向量。批量前向使耗时与单窗口基本持平。
+    """
     if model is None:
         load_model()
     if model is None:
         return None
-    ids = text_to_ids(text, MAX_SEQ_LEN)
-    input_tensor = torch.tensor([ids], dtype=torch.long).to(device)
+
+    words = seg_text_full(text) if SEMANTIC_FULL_CUT else filter_stopwords(seg_text(text))
+    if not words:
+        return None
+
+    def to_padded(ws):
+        ids = [word2id.get(w, 1) if word2id else 1 for w in ws][:MAX_SEQ_LEN]
+        return ids + [0] * (MAX_SEQ_LEN - len(ids))
+
+    n = len(words)
+    if n <= MAX_SEQ_LEN:
+        chunks = [to_padded(words)]
+    else:
+        k = min(CHUNK_MAX, max(2, (n + MAX_SEQ_LEN - 1) // MAX_SEQ_LEN))
+        step = max(1, (n - MAX_SEQ_LEN) // (k - 1))
+        starts = [min(i * step, n - MAX_SEQ_LEN) for i in range(k)]
+        chunks = [to_padded(words[s:s + MAX_SEQ_LEN]) for s in starts]
+
+    input_tensor = torch.tensor(chunks, dtype=torch.long).to(device)
     with torch.no_grad():
-        feat = model(input_tensor)
-    return feat.squeeze(0).cpu().numpy()
+        feats = model(input_tensor)          # [K, dim]
+    return feats.mean(dim=0).cpu().numpy()   # 块级平均池化
 
 
 # ── 五、模型信息查看 ────────────────────────────────────────────────────────
@@ -387,8 +649,8 @@ def extract_feature(text):
 
 @login_required
 def get_model_info(request):
-    """获取当前模型信息"""
-    model_path = DEFAULT_MODEL_PATH
+    """获取当前模型信息（以实际上线权重为准，而非固定默认文件）"""
+    model_path = get_active_model_path()
     model_exists = os.path.exists(model_path)
     model_loaded = model is not None
     file_size = 0
@@ -417,7 +679,7 @@ def get_model_info(request):
         "file_size": file_size,
         "modify_time": modify_time,
         "device": "GPU (CUDA)" if torch.cuda.is_available() else "CPU",
-        "vocab_exists": os.path.exists(VOCAB_PATH),
+        "vocab_exists": bool(word2id),
         "vocab_size": len(word2id) if word2id else 0,
         "all_models": all_models,
         "config": model_config if model_config else {}
@@ -447,8 +709,10 @@ def _load_threshold(user_id=None):
                 "mid": float(d.get("mid", SIM_THRESHOLD["mid"])),
                 "basic": float(d.get("basic", SIM_THRESHOLD["basic"])),
             }
-        except Exception:
-            pass
+        except Exception as exc:
+            # 阈值文件损坏/格式异常：降级为默认阈值，同时留痕说明实际使用口径
+            logger.warning("阈值文件读取失败，回退默认阈值（用户=%s 文件=%s）: %s",
+                           user_id, tfile, exc)
     return dict(SIM_THRESHOLD)
 
 
@@ -464,11 +728,15 @@ def _save_threshold(user_id, high, mid, basic):
 def get_threshold(request):
     """获取当前用户自己的相似度阈值配置"""
     th = _load_threshold(request.user.id)
+    # 内部以 0~1 存储，前端按百分数展示；round 避免 0.58*100 产生 57.99999999999999
+    def pct(v):
+        return round(float(v) * 100, 1)
+
     return JsonResponse({
         "code": 200,
-        "high": th["high"] * 100,
-        "mid": th["mid"] * 100,
-        "basic": th["basic"] * 100,
+        "high": pct(th["high"]),
+        "mid": pct(th["mid"]),
+        "basic": pct(th["basic"]),
     })
 
 
@@ -479,15 +747,23 @@ def set_threshold(request):
     if request.method != "POST":
         return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
     try:
-        high = float(request.POST.get("high", 70)) / 100.0
-        mid = float(request.POST.get("mid", 40)) / 100.0
-        basic = float(request.POST.get("basic", 20)) / 100.0
-        if high <= mid or mid <= basic or high <= 0 or high > 100 or basic < 0 or basic >= 100:
-            return JsonResponse({"code": 400, "msg": "阈值不合法，需满足：高度相似>轻度相似>基本相似"})
+        # 缺省值必须与系统默认阈值一致（历史版本曾硬编码 70/40/20，
+        # 会导致 JSON 方式请求在参数缺失时静默写入旧口径，与 SIM_THRESHOLD 脱节）
+        high = float(request.POST.get("high", SIM_THRESHOLD["high"] * 100)) / 100.0
+        mid = float(request.POST.get("mid", SIM_THRESHOLD["mid"] * 100)) / 100.0
+        basic = float(request.POST.get("basic", SIM_THRESHOLD["basic"] * 100)) / 100.0
+        if high <= mid or mid <= basic or high <= 0 or high > 1 or mid > 1 or basic < 0 or basic >= 1:
+            return JsonResponse({"code": 400, "msg": "阈值不合法，各项应为0~100的数值且满足：高度相似>轻度相似>基本相似"})
         _save_threshold(request.user.id, high, mid, basic)
         OperationLog.objects.create(user=request.user, action="修改阈值", detail=f"高度相似:{high*100}%, 轻度相似:{mid*100}%, 基本相似:{basic*100}%")
+        logger.info("修改阈值 用户=%s 高度=%.0f%% 轻度=%.0f%% 基本=%.0f%%",
+                    request.user.username, high * 100, mid * 100, basic * 100)
         return JsonResponse({"code": 200, "msg": "阈值更新成功"})
+    except ValueError:
+        return JsonResponse({"code": 400, "msg": "阈值必须为数字"})
     except Exception as e:
+        # 写文件失败（权限/磁盘）等非预期异常：留堆栈，同时告知前端具体原因
+        logger.exception("保存阈值失败 用户=%s: %s", getattr(request.user, "username", "?"), e)
         return JsonResponse({"code": 500, "msg": str(e)})
 
 
@@ -516,7 +792,10 @@ def _load_question_bank(user_id=None):
     try:
         with open(qbfile, "r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except Exception as exc:
+        # 题库文件损坏：按空题库处理（不掩码任何行），并明确记录以免"题目突然不屏蔽"无法定位
+        logger.warning("题库文件读取失败，本轮按空题库处理（用户=%s 文件=%s）: %s",
+                       user_id, qbfile, exc)
         return []
 
 
@@ -552,8 +831,14 @@ def _qb_line_norm(line):
     return t.lower().replace("l", "i")
 
 
-def _qb_norm_list(user_id=None):
-    """读取题库并归一化为 (原文行, 归一化行) 列表，供行级识别使用；user_id 指定则读该用户题库"""
+@functools.lru_cache(maxsize=32)
+def _qb_norm_list_cached(user_id, mtime, size):
+    """题库归一化结果的内存缓存（内部实现）。
+
+    缓存键包含 user_id 与题库文件的 (mtime, size)：题库一改，键即变化，
+    旧缓存自然失效，无需手工清理，也不会读到过期题库。
+    返回 tuple 而非 list：lru_cache 需要不可变键值语义，避免调用方误改缓存内容。
+    """
     out = []
     for item in _load_question_bank(user_id):
         for line in item.get("content", "").split("\n"):
@@ -562,7 +847,23 @@ def _qb_norm_list(user_id=None):
                 n = _qb_line_norm(line)
                 if len(n) >= 3:
                     out.append((line, n))
-    return out
+    return tuple(out)
+
+
+def _qb_norm_list(user_id=None):
+    """读取题库并归一化为 (原文行, 归一化行) 列表，供行级识别使用；user_id 指定则读该用户题库。
+
+    性能说明：题库归一化每次都要遍历全部题库行并跑正则，原实现每份文档查重都重算一遍
+    （实测约 44ms/次，两两查重需 ×2）。此处按"文件指纹（mtime+size）"缓存，
+    题库不变时直接命中内存，题库更新后自动重建。
+    """
+    qbfile = _get_qb_file(user_id)
+    try:
+        st = os.stat(qbfile)
+    except OSError:
+        # 题库文件不存在：返回空列表（调用方据此跳过掩码），不缓存空结果
+        return []
+    return list(_qb_norm_list_cached(user_id, st.st_mtime, st.st_size))
 
 
 def _normalize_match_line(line):
@@ -651,6 +952,8 @@ def mask_question_lines(content, user_id=None):
         best_qn, best_ratio, best_cover = None, 0.0, 0.0
         if len(n) >= 3:
             for _, qn in qb_list:
+                # 注：两个 matcher 的角色不同（ratio 以文档行为 a，最长匹配以题库行为 a），
+                # 不能共用以保证掩码结果与历史版本逐字节一致
                 ratio = SequenceMatcher(None, n, qn).ratio()
                 m = SequenceMatcher(None, qn, n).find_longest_match(0, len(qn), 0, len(n))
                 cover = m.size / len(qn)
@@ -710,7 +1013,13 @@ def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
     """
     c1 = mask_question_lines(doc1.raw_content, user_id) if exclude_qb else doc1.raw_content
     c2 = mask_question_lines(doc2.raw_content, user_id) if exclude_qb else doc2.raw_content
-    r1, r2 = doc1.raw_content, doc2.raw_content
+    # 超长保护：公共子串 DP 空间为 O(m×n)，超长文本截断至 3000 字符后再比对
+    MAX_CMP_LEN = 3000
+    if len(c1) > MAX_CMP_LEN:
+        c1 = c1[:MAX_CMP_LEN]
+    if len(c2) > MAX_CMP_LEN:
+        c2 = c2[:MAX_CMP_LEN]
+    r1, r2 = doc1.raw_content[:MAX_CMP_LEN], doc2.raw_content[:MAX_CMP_LEN]
 
     # _valid：二次校验片段是否为有效重复（去首尾空白、剔除过短碎片）
     def _valid(clean, raw, a, b, text):
@@ -727,7 +1036,7 @@ def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
         return (na, nb)
 
     out = []
-    for item in find_common_segments_with_pos(c1, c2):
+    for item in find_common_segments_vectorized(c1, c2):
         text = item["text"].strip()
         if len(re.findall(r"[一-龥a-zA-Z0-9]", text)) < 4:
             continue
@@ -741,7 +1050,11 @@ def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
             if pos:
                 p2.append(pos)
         if p1 and p2:
-            out.append({"text": text, "pos1": p1, "pos2": p2})
+            # 分级标注：有效字符数 ≥10 字视为成句级抄袭（主高亮），
+            # 4~9 字视为术语级重合（弱标注），避免碎片淹没关键指证
+            eff = len(re.findall(r"[一-龥a-zA-Z0-9]", text))
+            out.append({"text": text, "pos1": p1, "pos2": p2,
+                        "grade": "primary" if eff >= 10 else "secondary"})
     return out
 
 
@@ -749,56 +1062,204 @@ def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
 
 
 def train_status(request):
-    """获取训练状态API（训练中/已完成）"""
-    return JsonResponse({"finished": TRAIN_FINISHED})
+    """获取训练状态API（训练中/已完成 + 最近一次结论）"""
+    return JsonResponse({"finished": TRAIN_FINISHED, "result": TRAIN_RESULT})
 
 
-# train_task：在独立子进程中运行训练脚本，完成后重载模型
-def train_task(epochs=10, lr=0.001, filter_sizes="2,3,4"):
-    global TRAIN_FINISHED
-    python_path = sys.executable
-    subprocess.run(
-        [python_path, TRAIN_SCRIPT, str(epochs), str(lr), filter_sizes],
-        cwd=BASE_DIR,
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
-    )
-    # 训练完成后重新加载模型
-    load_model()
-    TRAIN_FINISHED = True
+def _served_model_meta():
+    """当前对外推理权重的 (best_acc, 文件名, 路径)。"""
+    path = get_active_model_path()
+    try:
+        ck = torch.load(path, map_location="cpu")
+        return float(ck.get("best_acc", 0)), os.path.basename(path), path
+    except Exception as e:
+        logger.exception("读取线上权重元数据失败: %s", e)
+        return 0.0, os.path.basename(path), path
+
+
+def _deploy_model(model_path, new_acc, tag, vocab_file, username=None):
+    """把指定权重设为线上模型：写指针 → 热重载 → 失败自动回滚。
+
+    返回 (是否上线, 说明)。单独抽出便于训练流程与自检脚本复用、也可单测。
+    """
+    prev_pointer = None
+    if os.path.exists(ACTIVE_MODEL_FILE):
+        with open(ACTIVE_MODEL_FILE, "rb") as f:
+            prev_pointer = f.read()
+    _write_active_pointer({
+        "path": os.path.basename(model_path),
+        "best_acc": new_acc,
+        "tag": tag,
+        "vocab_file": vocab_file,
+        "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    with _MODEL_LOCK:
+        new_model = load_model()
+    if new_model is None:
+        # 加载失败：回滚指针并恢复原权重，避免服务带病运行
+        if prev_pointer is None:
+            if os.path.exists(ACTIVE_MODEL_FILE):
+                os.remove(ACTIVE_MODEL_FILE)
+        else:
+            with open(ACTIVE_MODEL_FILE, "wb") as f:
+                f.write(prev_pointer)
+        with _MODEL_LOCK:
+            load_model()
+        return False, "新权重加载失败，已回滚到原权重"
+
+    logger.info("模型上线 %s：dev acc %.4f", os.path.basename(model_path), new_acc)
+    if username:
+        try:
+            u = User.objects.filter(username=username).first()
+            if u:
+                OperationLog.objects.create(
+                    user=u, action="模型上线",
+                    detail=(f"dev acc {new_acc * 100:.2f}% / tag {tag} / "
+                            f"{os.path.basename(model_path)}"))
+        except Exception as e:
+            logger.exception("写模型上线操作日志失败: %s", e)
+    return True, f"已上线（{os.path.basename(model_path)}）"
+
+
+def _write_active_pointer(meta):
+    """原子写入上线指针，避免进程被中断时留下半个 JSON。"""
+    tmp = ACTIVE_MODEL_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, ACTIVE_MODEL_FILE)
+
+
+# train_task：子进程跑 v3.1 训练脚本（支持 [2]/[2,3]/[2,3,4]），
+# 训练完成后与当前线上权重比 dev acc：更高才写指针上线并热重载，否则保留原权重。
+def train_task(epochs=30, lr=0.001, filter_sizes="2,3,4", username=None):
+    global TRAIN_FINISHED, TRAIN_RESULT
+    result = {"deployed": False, "new_best": None, "old_best": None,
+              "model_file": "", "msg": "训练已结束"}
+    try:
+        fs = sorted({int(x) for x in str(filter_sizes).split(",") if str(x).strip()})
+        tag = "ui_k" + "-".join(str(k) for k in fs)
+        cmd = [sys.executable, TRAIN_SCRIPT,
+               "--epochs", str(epochs), "--lr", str(lr),
+               "--filter", ",".join(str(k) for k in fs),
+               "--loss", "mse", "--no-norm", "--tag", tag]
+        logger.info("开始训练: %s", " ".join(cmd))
+        subprocess.run(cmd, cwd=BASE_DIR, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+
+        log_path = os.path.join(BASE_DIR, "train", f"train_log_v31_{tag}.json")
+        model_path = os.path.join(MODEL_SAVE_DIR, f"textcnn_v31_{tag}.pth")
+        if not (os.path.exists(log_path) and os.path.exists(model_path)):
+            result["msg"] = "训练未产出有效权重或日志，请查看训练输出"
+            return
+
+        with open(log_path, "r", encoding="utf-8") as f:
+            log = json.load(f)
+        new_acc = float(log.get("best_acc", 0))
+        result["new_best"] = round(new_acc, 4)
+        result["run_dir"] = log.get("run_dir", "")
+
+        # 上线前校验：产物必须自带词表，否则加载会退化成未登录词推理
+        ckpt = torch.load(model_path, map_location="cpu")
+        vocab_file = os.path.basename(str(ckpt.get("vocab_file", "")))
+        if not vocab_file or not os.path.exists(os.path.join(MODEL_SAVE_DIR, vocab_file)):
+            result["msg"] = "训练产物缺少配套词表，已放弃上线"
+            return
+
+        old_acc, old_file, _ = _served_model_meta()
+        result["old_best"] = round(old_acc, 4)
+        if new_acc <= old_acc + 1e-9:
+            result["msg"] = (f"训练完成：dev acc {new_acc * 100:.2f}%，未超过线上 "
+                             f"{old_acc * 100:.2f}%（{old_file}），保留原权重")
+            return
+
+        ok, deploy_msg = _deploy_model(model_path, new_acc, tag, vocab_file, username)
+        result["deployed"] = ok
+        result["model_file"] = os.path.basename(model_path) if ok else ""
+        if ok:
+            result["msg"] = f"训练完成：dev acc {new_acc * 100:.2f}%，{deploy_msg}"
+        else:
+            result["msg"] = f"训练完成：dev acc {new_acc * 100:.2f}%，{deploy_msg}"
+    except Exception as e:
+        logger.exception("训练任务异常: %s", e)
+        result["msg"] = f"训练任务异常：{e}"
+    finally:
+        TRAIN_RESULT = result
+        TRAIN_FINISHED = True
 
 
 @csrf_exempt
 def start_train_api(request):
-    """启动模型训练API：异步子进程执行训练脚本"""
+    """启动模型训练API：异步子进程执行 v3.1 训练脚本（仅管理员）"""
     global TRAIN_FINISHED
+    if not request.user.is_authenticated:
+        return JsonResponse({"code": 401, "msg": "请先登录"}, status=401)
+    if not request.user.is_staff:
+        return JsonResponse({"code": 403, "msg": "仅管理员可启动模型训练"}, status=403)
     if request.method != "POST":
         return JsonResponse({"code": 400, "msg": "仅支持POST请求"})
     if not TRAIN_FINISHED:
         return JsonResponse({"code": 400, "msg": "当前模型正在训练，请勿重复发起！"})
     data = _load_json_body(request)
-    epochs = data.get("epochs", 10)
-    lr = data.get("lr", 0.001)
-    filter_sizes = data.get("filter_sizes", "2,3,4")
+    # 缺参兜底 = 当前最优配置（与前端表单默认值一致）
+    try:
+        epochs = int(data.get("epochs", 30))
+        lr = float(data.get("lr", 0.001))
+    except (TypeError, ValueError):
+        return JsonResponse({"code": 400, "msg": "轮数或学习率格式不正确"})
+    if not (1 <= epochs <= 100) or not (1e-5 <= lr <= 1):
+        return JsonResponse({"code": 400, "msg": "轮数应在 1~100，学习率应在 0.00001~1"})
+    filter_sizes = str(data.get("filter_sizes", "2,3,4")).strip()
+    # 只接受形如 2 / 2,3 / 2,3,4 的卷积核组合，防止异常参数进入训练脚本
+    if not re.fullmatch(r"[1-5](,[1-5]){0,4}", filter_sizes):
+        return JsonResponse({"code": 400, "msg": "卷积核参数不合法"})
     TRAIN_FINISHED = False
-    t = Thread(target=train_task, args=(epochs, lr, filter_sizes))
+    t = Thread(target=train_task, args=(epochs, lr, filter_sizes, request.user.username))
     t.daemon = True
     t.start()
     return JsonResponse({
         "code": 200,
-        "msg": "模型训练已在后台启动",
-        "model_path": DEFAULT_MODEL_PATH,
+        "msg": "模型训练已在后台启动，训练完成后按 dev acc 择优上线",
+        "tag": "ui_k" + "-".join(sorted(str(x) for x in filter_sizes.split(","))),
     })
 
 
 @csrf_exempt
 def get_train_log(request):
-    """获取训练日志API：读取训练输出和曲线图"""
-    log_file = os.path.join(BASE_DIR, "train", "train_log.json")
-    if not os.path.exists(log_file):
-        return JsonResponse({"loss": [], "acc": [], "val_loss": [], "val_acc": []})
+    """获取训练日志API：优先最近一次页面训练（ui_k*），其次 v2 实验，最后线上 v3.1 基线。
+
+    统一转成 loss/acc/val_loss/val_acc 数组结构，保证前端在任何情况下都能拿到曲线数据。
+    """
+    empty = {"loss": [], "acc": [], "val_loss": [], "val_acc": []}
+    v2_file = os.path.join(BASE_DIR, "train", "train_log.json")
+    v31_file = os.path.join(BASE_DIR, "train", "train_log_v31_best.json")
     try:
-        with open(log_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return JsonResponse(data)
-    except:
-        return JsonResponse({"loss": [], "acc": [], "val_loss": [], "val_acc": []})
+        # 最近一次页面训练日志（train_log_v31_ui_k*.json），按修改时间取最新
+        ui_logs = []
+        td = os.path.join(BASE_DIR, "train")
+        for fn in os.listdir(td):
+            if fn.startswith("train_log_v31_ui_k") and fn.endswith(".json"):
+                fp = os.path.join(td, fn)
+                ui_logs.append((os.path.getmtime(fp), fp))
+        target = max(ui_logs)[1] if ui_logs else None
+        if target is None:
+            target = v2_file if os.path.exists(v2_file) else (v31_file if os.path.exists(v31_file) else None)
+        if target is None:
+            return JsonResponse(empty)
+
+        with open(target, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if "loss" in d and "acc" in d:
+            return JsonResponse(d)          # v2 已是数组结构
+        eps = d.get("epochs", [])
+        return JsonResponse({
+            "loss": [e.get("loss") for e in eps],
+            "acc": [e.get("train_acc") for e in eps],
+            "val_loss": [e.get("dev_loss") for e in eps],
+            "val_acc": [e.get("dev_acc") for e in eps],
+            "best_acc": d.get("best_acc"),
+            "best_epoch": d.get("best_epoch"),
+            "run_dir": d.get("run_dir", ""),
+            "source": os.path.basename(target),
+        })
+    except Exception as e:
+        logger.exception("读取训练日志失败: %s", e)
+        return JsonResponse(empty)

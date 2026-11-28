@@ -6,6 +6,13 @@
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
+import html
+import re
+
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # ── 一、PDF 中文字体与样式工具 ───────────────────────────────────────────────
 def _register_chinese_font():
@@ -14,7 +21,9 @@ def _register_chinese_font():
     font_path = "C:\\Windows\\Fonts\\simhei.ttf"
     try:
         pdfmetrics.registerFont(TTFont(font_name, font_path))
-    except Exception:
+    except Exception as exc:
+        # 缺字体时降级为 Helvetica（中文会变成方块），必须留痕说明报告排版降级
+        logger.warning("中文字体注册失败，报告降级为 Helvetica fpath=%s: %s", font_path, exc)
         font_name = "Helvetica"
     return font_name
 
@@ -23,18 +32,22 @@ def _highlight_text(text, segments, font_name):
     """把文本中的重复片段用黄色背景高亮，返回Paragraph对象列表"""
     if not text:
         return [Paragraph("（无内容）", _get_normal_style(font_name))]
-    # 按长度降序，避免短片段被长片段包含时重复标记
-    sorted_segs = sorted(set(segments), key=len, reverse=True)
+    # 过滤长度<2 与含换行的片段：换行会在按行分段时把 <font> 标签截断
+    segs = sorted(
+        {s for s in segments if s and len(s) >= 2 and "\n" not in s and "\r" not in s},
+        key=len,
+        reverse=True,
+    )
     # 转义HTML特殊字符
-    import html
     escaped = html.escape(text)
-    for seg in sorted_segs:
-        if not seg or len(seg) < 2:
-            continue
-        seg_escaped = html.escape(seg)
-        if seg_escaped in escaped:
-            # 用黄色背景高亮
-            escaped = escaped.replace(seg_escaped, f'<font backColor="#FFFF00">{seg_escaped}</font>')
+    if segs:
+        # 单次正则扫描替换：逐条 replace 会让后续片段命中已插入的标签，导致 <font> 不闭合
+        pattern = "|".join(re.escape(html.escape(s)) for s in segs)
+        escaped = re.sub(
+            pattern,
+            lambda m: '<font backColor="#FFFF00">%s</font>' % m.group(0),
+            escaped,
+        )
     style = ParagraphStyle(
         "body",
         fontName=font_name,
@@ -112,7 +125,11 @@ def export_pdf_report(request):
     story.append(Paragraph(f"生成时间：{now_local().strftime('%Y-%m-%d %H:%M:%S')}", normal_style))
     story.append(Spacer(1, 15))
 
-    records = filter_by_user(request, DetectRecord.objects.all()).order_by("-detect_time")
+    records = filter_by_user(request, DetectRecord.objects.all())
+    ids = extract_record_ids(request)
+    if ids:
+        records = records.filter(id__in=ids)
+    records = records.order_by("-detect_time")
     if not records:
         story.append(Paragraph("暂无比对记录", normal_style))
         doc.build(story)
@@ -217,7 +234,11 @@ def export_word_report(request):
     from docx import Document as DocxDocument
     from docx.enum.text import WD_ALIGN_PARAGRAPH
 
-    records = filter_by_user(request, DetectRecord.objects.all()).order_by("-detect_time")
+    records = filter_by_user(request, DetectRecord.objects.all())
+    ids = extract_record_ids(request)
+    if ids:
+        records = records.filter(id__in=ids)
+    records = records.order_by("-detect_time")
     if not records.exists():
         return HttpResponse("暂无比对记录", status=400)
 
