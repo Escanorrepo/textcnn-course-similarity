@@ -23,7 +23,7 @@ from scipy.stats import chi2, binomtest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(os.path.dirname(HERE), "00_评测数据")
-LCQMC_TEST = os.path.join(BASE, "dataset", "lcqmc_test.txt")
+LCQMC_TEST = os.path.join(BASE, "data", "dataset", "lcqmc_test.txt")
 WEIGHTS = {"semantic": 0.45, "tfidf": 0.40, "freq": 0.15}
 TH = 0.5
 

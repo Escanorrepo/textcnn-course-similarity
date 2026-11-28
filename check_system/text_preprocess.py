@@ -14,7 +14,7 @@ import os
 from django.conf import settings
 
 # 停用词表路径（项目根目录下的stopwords.txt）
-STOPWORDS_PATH = os.path.join(settings.BASE_DIR, "stopwords.txt")
+STOPWORDS_PATH = os.path.join(settings.BASE_DIR, "data", "stopwords.txt")
 
 # 预加载停用词表（模块导入时一次性加载到内存，避免重复IO）
 _stop_words = set()

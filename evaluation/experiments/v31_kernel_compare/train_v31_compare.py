@@ -41,7 +41,7 @@ sys.path.insert(0, str(TRAIN_DIR))
 import train_v31 as base  # noqa: E402
 from check_system.textcnn_model_v3 import TextCNNv3  # noqa: E402
 
-DATA_DIR = PROJECT_ROOT / "dataset"
+DATA_DIR = PROJECT_ROOT / "data" / "dataset"
 MODEL_DIR = HERE / "models"
 LOG_DIR = HERE / "logs"
 RUN_DIR = HERE / "runs"

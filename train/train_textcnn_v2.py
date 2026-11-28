@@ -45,7 +45,7 @@ plt.rcParams["axes.unicode_minus"] = False
 
 # ── 路径配置 ────────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根目录
-DATA_DIR = os.path.join(BASE_DIR, "dataset")              # 数据集目录
+DATA_DIR = os.path.join(BASE_DIR, "data", "dataset")              # 数据集目录
 TRAIN_PATH = os.path.join(DATA_DIR, "lcqmc_train.txt")    # 训练集路径
 DEV_PATH = os.path.join(DATA_DIR, "lcqmc_dev.txt")        # 验证集路径
 SAVE_DIR = os.path.join(BASE_DIR, "model_save")           # 模型保存目录

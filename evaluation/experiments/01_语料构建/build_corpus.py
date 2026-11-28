@@ -9,7 +9,7 @@ import django
 django.setup()
 from check_system.doc_parser import extract_file_text
 
-BASE = r"D:\TxtCNN\domain_data"
+BASE = r"D:\TxtCNN\data\domain_data"
 MEDIA = r"D:\TxtCNN\media"
 # 共享数据目录：语料供标注与评测脚本共用
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "00_评测数据")

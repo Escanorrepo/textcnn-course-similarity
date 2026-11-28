@@ -38,7 +38,7 @@ from collections import Counter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
-DATA_DIR = os.path.join(BASE_DIR, "dataset")
+DATA_DIR = os.path.join(BASE_DIR, "data", "dataset")
 SAVE_DIR = os.path.join(BASE_DIR, "model_save")
 
 VOCAB_SIZE = 30000
