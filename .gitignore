@@ -20,10 +20,14 @@ model_save/
 dataset/
 media/
 train/train_logs/
-train/train_runs/     # 训练归档（实验数据，保留在本地，不入版本库）
-data/domain_data/     # 学生作业原件（含真实姓名学号，严禁公开；保留在本地）
-staticfiles_collected/ # collectstatic 产物（可重新生成）
-experiments/*/runs/   # 对照实验运行产物（实验数据，保留在本地）
+# 训练归档（实验数据，保留在本地，不入版本库）
+train/train_runs/
+# 学生作业原件（含真实姓名学号，严禁公开；保留在本地）
+data/domain_data/
+# collectstatic 产物（可重新生成）
+staticfiles_collected/
+# 对照实验运行产物（实验数据，保留在本地）
+experiments/*/runs/
 experiments/*/models/
 experiments/*/cache/
 
@@ -34,7 +38,8 @@ Thumbs.db
 # 本地敏感/临时
 *.tmp
 check_system/migrations/__pycache__/
-测试代码/*/temp/         # 测试过程产生的临时大文件（按需重新生成）
+# 测试过程产生的临时大文件（按需重新生成）
+测试代码/*/temp/
 测试代码/*/_report/
 
 # 运行期日志与本地密钥（不应进入版本库）
