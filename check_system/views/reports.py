@@ -25,16 +25,24 @@ logger = logging.getLogger(__name__)
 #    用途：用途：注册黑体字体并定义 ReportLab 段落样式，供 PDF 报告统一排版
 #    包含：包含：字体注册 / 样式常量
 def _register_chinese_font():
-    """注册中文字体，返回字体名"""
+    """注册中文字体，返回字体名；Windows 优先黑体，Linux 回退文泉驿/Noto。"""
     font_name = "SimHei"
-    font_path = "C:\\Windows\\Fonts\\simhei.ttf"
-    try:
-        pdfmetrics.registerFont(TTFont(font_name, font_path))
-    except Exception as exc:
-        # 缺字体时降级为 Helvetica（中文会变成方块），必须留痕说明报告排版降级
-        logger.warning("中文字体注册失败，报告降级为 Helvetica fpath=%s: %s", font_path, exc)
-        font_name = "Helvetica"
-    return font_name
+    # 字体候选按平台优先级排列：Windows 原路径保持第一，Linux 使用发行版自带中文字体
+    candidates = [
+        "C:\\Windows\\Fonts\\simhei.ttf",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    ]
+    for font_path in candidates:
+        try:
+            pdfmetrics.registerFont(TTFont(font_name, font_path))
+            return font_name
+        except Exception as exc:
+            logger.debug("中文字体候选不可用 fpath=%s: %s", font_path, exc)
+            continue
+    # 缺字体时降级为 Helvetica（中文会变成方块），必须留痕说明报告排版降级
+    logger.warning("中文字体注册失败，报告降级为 Helvetica，候选=%s", candidates)
+    return "Helvetica"
 
 
 def _highlight_text(text, segments, font_name):
