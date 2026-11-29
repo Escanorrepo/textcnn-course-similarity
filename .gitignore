@@ -48,3 +48,8 @@ logs/
 
 # WorkBuddy 工作记忆目录（AI 会话日志，非系统代码）
 .workbuddy/
+
+# 评测私有数据（含学生姓名/学号/作业原文，仅本地保留，严禁公开）
+evaluation/experiments/00_评测数据/
+evaluation/experiments/**/*.pdf
+evaluation/experiments/10_论文补充实验/paper_eval.json
