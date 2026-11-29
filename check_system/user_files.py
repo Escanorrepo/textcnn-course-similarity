@@ -31,7 +31,11 @@ logger = logging.getLogger(__name__)
 #    包含：包含：cleanup_user_files(user_id, username)
 def cleanup_user_files(user_id, username):
     """删除账号前备份并清理其磁盘附属文件，返回已清理项数量。"""
-    backup_dir = os.path.join("D:\\", "workbuddybak", "账号清理",
+    # 备份根目录：Windows 保持 D:\ 原行为；Linux 走项目同级 backup，可用环境变量覆盖
+    backup_root = os.environ.get("TXTCNN_BACKUP_DIR")
+    if not backup_root:
+        backup_root = "D:\\" if os.name == "nt" else "/opt/TxtCNN/backup"
+    backup_dir = os.path.join(backup_root, "workbuddybak", "账号清理",
                               username or f"uid_{user_id}")
     cleaned = []
     try:
