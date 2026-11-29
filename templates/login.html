@@ -699,8 +699,8 @@
             </div>
 
             <div class="login-links">
-                <a href="/register/">注册账号</a>
-                <span>·</span>
+                {% if allow_public_registration %}<a href="/register/">注册账号</a>
+                <span>·</span>{% endif %}
                 <a href="/forgot_password/">忘记密码</a>
             </div>
         </div>

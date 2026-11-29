@@ -10,6 +10,7 @@
 # ═════════════════════════════════════════════════════════════
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
+from django.conf import settings
 
 
 # ── 一、登录与登出 ───────────────────────────────────────────────────────
@@ -62,6 +63,13 @@ def logout_view(request):
 #    包含：包含：register_view / forgot_password_view
 def register_view(request):
     """用户注册"""
+    if not getattr(settings, "ALLOW_PUBLIC_REGISTRATION", True):
+        return render(
+            request,
+            "login.html",
+            {"error": "公开注册已关闭，请联系管理员开通账号"},
+            status=403,
+        )
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")

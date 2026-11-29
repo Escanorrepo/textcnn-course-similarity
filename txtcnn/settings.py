@@ -57,6 +57,11 @@ def _load_secret_key():
 #    包含：密钥加载逻辑
 SECRET_KEY = _load_secret_key()
 
+# 是否开放公开注册：默认开启；对外部署可设环境变量 ALLOW_PUBLIC_REGISTRATION=0 关闭
+ALLOW_PUBLIC_REGISTRATION = os.environ.get(
+    "ALLOW_PUBLIC_REGISTRATION", "1"
+).strip().lower() in ("1", "true", "yes", "on")
+
 # 调试模式：由环境变量 DJANGO_DEBUG 控制，缺省为开启（便于本机演示与排错）。
 # 部署到对外环境前须设为 0，并同步配置静态文件服务（DEBUG=False 时 Django
 # 不再自动代理 /static/，需由 Nginx 或 WhiteNoise 提供），以及自定义 404/500 页面。
@@ -114,6 +119,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'check_system.context_processors.registration_flags',
             ],
         },
     },

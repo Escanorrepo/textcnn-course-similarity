@@ -69,6 +69,8 @@ python manage.py migrate           # 建库（幂等，已有库可跳过）
 python manage.py runserver         # 启动本地服务 http://127.0.0.1:8000
 ```
 
+> 公开注册默认开启；对外部署如需关闭注册入口，设置环境变量 `ALLOW_PUBLIC_REGISTRATION=0`。关闭后 `/register/` 返回 403，登录页不再显示“注册账号”。
+
 > 本项目为毕业设计作品。详细的使用说明、局域网配置与故障排查见 `系统使用手册.md`。
 
 ## 数据与隐私
