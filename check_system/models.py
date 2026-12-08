@@ -27,8 +27,8 @@ from django.contrib.auth.models import User
 
 
 # ── 一、用户扩展模型 ────────────────────────────────────────────────────
-#    用途：用途：一对一扩展 Django User，存密保问题与答案（找回密码用）
-#    包含：包含：UserProfile
+#    用途：一对一扩展 Django User，存密保问题与答案（找回密码用）
+#    包含：UserProfile
 class UserProfile(models.Model):
     """
     用户扩展信息表
@@ -49,8 +49,8 @@ class UserProfile(models.Model):
 
 
 # ── 二、文件夹模型 ─────────────────────────────────────────────────────
-#    用途：用途：文档分组容器，支持公开共享（他人可见可上传）
-#    包含：包含：Folder
+#    用途：文档分组容器，支持公开共享（他人可见可上传）
+#    包含：Folder
 class Folder(models.Model):
     """
     文档文件夹表
@@ -80,8 +80,8 @@ class Folder(models.Model):
 
 
 # ── 三、文档模型 ──────────────────────────────────────────────────────
-#    用途：用途：上传文档的元数据与原文，含版本管理（group_id/version）、软删除、拖拽排序
-#    包含：包含：Document
+#    用途：上传文档的元数据与原文，含版本管理（group_id/version）、软删除、拖拽排序
+#    包含：Document
 class Document(models.Model):
     """
     文档表
@@ -128,8 +128,8 @@ class Document(models.Model):
 
 
 # ── 四、比对记录模型 ────────────────────────────────────────────────────
-#    用途：用途：每次查重的留痕——文档对、融合相似度、等级；支持收藏与备注
-#    包含：包含：DetectRecord
+#    用途：每次查重的留痕——文档对、融合相似度、等级；支持收藏与备注
+#    包含：DetectRecord
 class DetectRecord(models.Model):
     """
     比对记录表
@@ -166,8 +166,8 @@ class DetectRecord(models.Model):
 
 
 # ── 五、操作日志模型 ────────────────────────────────────────────────────
-#    用途：用途：上传/查重/删除/导出等关键操作的审计留痕
-#    包含：包含：OperationLog
+#    用途：上传/查重/删除/导出等关键操作的审计留痕
+#    包含：OperationLog
 class OperationLog(models.Model):
     """
     操作日志表
@@ -194,8 +194,8 @@ class OperationLog(models.Model):
 
 
 # ── 六、公告模型 ──────────────────────────────────────────────────────
-#    用途：用途：管理员发布的系统公告
-#    包含：包含：Announcement
+#    用途：管理员发布的系统公告
+#    包含：Announcement
 class Announcement(models.Model):
     """
     系统公告表
@@ -224,8 +224,8 @@ class Announcement(models.Model):
 
 
 # ── 七、登录日志模型 ────────────────────────────────────────────────────
-#    用途：用途：登录时间、IP、User-Agent 审计
-#    包含：包含：LoginLog
+#    用途：登录时间、IP、User-Agent 审计
+#    包含：LoginLog
 class LoginLog(models.Model):
     """
     登录日志表

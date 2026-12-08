@@ -4341,7 +4341,7 @@
             </div>` : ''}
             <!-- 算法对比 -->
             <div class="result-section"><h4>多算法对比</h4>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
                     <div style="background:#fafafa;border:1px solid #f0f0f0;border-radius:8px;padding:12px;text-align:center;">
                         <div style="font-size:11px;color:#737373;margin-bottom:4px;">TextCNN语义</div>
                         <div style="font-size:20px;font-weight:700;color:#111;">${((res.sim_semantic||0)*100).toFixed(1)}%</div>
@@ -4354,8 +4354,12 @@
                         <div style="font-size:11px;color:#737373;margin-bottom:4px;">词频余弦</div>
                         <div style="font-size:20px;font-weight:700;color:#111;">${((res.sim_freq||0)*100).toFixed(1)}%</div>
                     </div>
+                    <div style="background:#fafafa;border:1px solid #f0f0f0;border-radius:8px;padding:12px;text-align:center;">
+                        <div style="font-size:11px;color:#737373;margin-bottom:4px;">字符2-gram</div>
+                        <div style="font-size:20px;font-weight:700;color:#111;">${((res.sim_char2||0)*100).toFixed(1)}%</div>
+                    </div>
                 </div>
-                <div style="font-size:11px;color:#a3a3a3;margin-top:8px;text-align:center;">综合相似度按文档粒度自适应加权（短文本 语义0.85/TF-IDF 0.10/词频0.05，长文档 0.45/0.40/0.15）</div>
+                <div style="font-size:11px;color:#a3a3a3;margin-top:8px;text-align:center;">综合相似度按文档粒度自适应加权（当前生效：${(()=>{var m={semantic:'语义',tfidf:'TF-IDF',freq:'词频',char2:'字符2-gram'};var w=res.weights_used||{};var parts=[];for(var k in w){if((w[k]||0)>0){parts.push((m[k]||k)+' '+Number(w[k]).toFixed(2));}}return parts.length?parts.join(' + '):'—';})()}）</div>
             </div>
             <div class="result-section"><h4>共同高频词汇</h4><div>`;
         res.common_words.forEach(w=>html+=`<span class="common-word">${w}</span>`);

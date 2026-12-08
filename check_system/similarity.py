@@ -22,8 +22,8 @@ import math
 
 
 # ── 一、向量余弦相似度 ─────────────────────────────────────────────────────
-#    用途：用途：计算两个等长向量的余弦相似度，任一为零向量时返回 0，避免除零
-#    包含：包含：calc_cosine_similarity
+#    用途：计算两个等长向量的余弦相似度，任一为零向量时返回 0，避免除零
+#    包含：calc_cosine_similarity
 def calc_cosine_similarity(vec1, vec2):
     """
     计算两个向量的余弦相似度。
@@ -58,8 +58,8 @@ def calc_cosine_similarity(vec1, vec2):
 
 
 # ── 二、TF-IDF 加权余弦相似度 ──────────────────────────────────────────────
-#    用途：用途：基于词频 TF-IDF 加权的文本相似度，用于统计维度的比对
-#    包含：包含：calc_tfidf_similarity
+#    用途：基于词频 TF-IDF 加权的文本相似度，用于统计维度的比对
+#    包含：calc_tfidf_similarity
 def calc_tfidf_similarity(words1, words2):
     """
     计算两份分词文本的TF-IDF余弦相似度。
@@ -100,8 +100,8 @@ def calc_tfidf_similarity(words1, words2):
 
 
 # ── 三、带位置的重复片段定位（逐行向量化的最长公共子串 DP） ─────────────────────
-#    用途：用途：逐行向量化的最长公共子串 DP，找出两文档的公共片段及其在原文中的字符位置，供前端高亮与报告对照
-#    包含：包含：find_common_segments_vectorized
+#    用途：逐行向量化的最长公共子串 DP，找出两文档的公共片段及其在原文中的字符位置，供前端高亮与报告对照
+#    包含：find_common_segments_vectorized
 # 性能：
 #   原实现为 Python 双层循环，时间复杂度 O(n×m) 且每格一次 Python 解释开销，
 #   1800 字文档单次约 1.6 秒，是长文档查重的性能瓶颈。

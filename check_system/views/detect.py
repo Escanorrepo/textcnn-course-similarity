@@ -15,25 +15,82 @@
 # ═════════════════════════════════════════════════════════════
 
 from django.core.exceptions import ImproperlyConfigured
+from django.conf import settings
 
 from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
 import logging
 import time
+import os
+import json
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
-# ── 多算法融合权重（按文档粒度自适应，两套权重均由各自场景的标注数据标定） ──────────
-#    用途：用途：定义两两比对的三路融合权重——短文本语义主导、长文档统计均衡，按两文档平均字数线性插值
-#    包含：包含：融合权重常量 / pick_fusion_weights
+
+# ── 融合权重：数据驱动配置化（可在 config/fusion/fusion_weights.json 切换） ──────
+#    用途：把三路融合权重从"写死常量"改为"从配置文件读取"，配置由学习脚本产出，
+#          带来源/数据规模/验证指标，回答老师"权重凭什么固定"。
+#    回退：配置缺失或损坏时回退到人工标定值，保证系统永不因配置问题崩溃。
+#    说明：active_profile 决定用哪套权重——"manual" 人工基线（默认），
+#          "learned" 数据驱动学习权重。切换只改配置，不动代码。
+FUSION_CONFIG_FILE = os.path.join(settings.BASE_DIR, "config", "fusion", "fusion_weights.json")
+
+MANUAL_WEIGHTS = {
+    "long_document": {"semantic": 0.45, "tfidf": 0.40, "freq": 0.15},
+    "short_text": {"semantic": 0.85, "tfidf": 0.10, "freq": 0.05},
+}
+
+
+def _load_fusion_weights():
+    """从配置加载融合权重与配套阈值。
+
+    返回：(长文档权重, 短文本权重, 切换区间, 生效配置名, 阈值字典)
+
+    说明：v2 配置把权重和阈值绑成一套 profile（profiles.manual / profiles.learned），
+         因为阈值由权重的分数尺度决定，换权重不换阈值会让判定失效——实测同一批 437 对，
+         四套权重的最优阈值从 0.810 漂到 0.945；用短档权重配 0.82 阈值时域内 F1 仅 0.199。
+         旧版 v1 结构（顶层 weights + manual_baseline）仍兼容，便于回滚。
+    """
+    try:
+        with open(FUSION_CONFIG_FILE, encoding="utf-8") as f:
+            cfg = json.load(f)
+        profile = cfg.get("active_profile", "manual")
+        lo, hi = cfg.get("adaptive_switch", [50, 200])
+
+        profiles = cfg.get("profiles")
+        if isinstance(profiles, dict) and profiles:
+            p = profiles.get(profile) or profiles.get("manual") or {}
+            if profile not in profiles:
+                logger.warning("[融合权重] 配置中无 profile=%s，回退 manual", profile)
+                profile = "manual"
+            w = p.get("weights", {})
+            th = p.get("thresholds", {})
+            if w.get("long_document") and w.get("short_text"):
+                return (w["long_document"], w["short_text"], (lo, hi), profile,
+                        {"long_document": th.get("long_document"), "short_text": th.get("short_text")})
+
+        # ── 兼容 v1 结构 ──
+        if profile == "learned" and "weights" in cfg:
+            w = cfg["weights"]
+            m = cfg.get("manual_baseline", MANUAL_WEIGHTS)
+            src = w
+        else:
+            src = cfg.get("manual_baseline", MANUAL_WEIGHTS)
+        return src["long_document"], src["short_text"], (lo, hi), profile, {}
+    except FileNotFoundError:
+        logger.info("[融合权重] 配置文件不存在，使用内置人工权重")
+    except Exception as e:
+        logger.warning("[融合权重] 配置读取失败 %s，回退人工权重", e)
+    return MANUAL_WEIGHTS["long_document"], MANUAL_WEIGHTS["short_text"], (50, 200), "manual", {}
+
+
+_FUSION_LONG, _FUSION_SHORT, ADAPTIVE_SWITCH, FUSION_PROFILE, FUSION_THRESHOLDS = _load_fusion_weights()
 # 长文档（课程作业，约 1800 字）：抄袭以字面复制为主，词项统计占优
-FUSION_WEIGHTS = {"semantic": 0.45, "tfidf": 0.40, "freq": 0.15}
+FUSION_WEIGHTS = dict(_FUSION_LONG)
 # 短文本（问答/短句，实测中位 12 字）：语义匹配占优，TextCNN 为主
-SHORT_TEXT_WEIGHTS = {"semantic": 0.85, "tfidf": 0.10, "freq": 0.05}
-# 粒度切换区间（两文档平均字数）：≤200 字用短文本权重，≥600 字用长文档权重，中间线性过渡。
-# 取值依据：实测短句（LCQMC）中位 12 字、P95 18 字；课程作业正文 700~2500 字，
-# 屏蔽题干后仍在 600 字以上。区间取在两者之间，使两类输入各取其所长。
-ADAPTIVE_SWITCH = (200, 600)
+SHORT_TEXT_WEIGHTS = dict(_FUSION_SHORT)
+logger.info("[融合权重] 生效配置=%s 长=%s 短=%s", FUSION_PROFILE, FUSION_WEIGHTS, SHORT_TEXT_WEIGHTS)
 
 
 def pick_fusion_weights(avg_len):
@@ -43,12 +100,14 @@ def pick_fusion_weights(avg_len):
         avg_len (float): 待比对两份文本的平均字符数
 
     返回：
-        dict: 含 semantic / tfidf / freq 三项权重，和恒为 1
+        dict: 各支路权重，和恒为 1。支路集合随配置而定——
+              manual 为 semantic/tfidf/freq/char2（char2 权重 0，等效原三路）；
+              learned 短文本档为 semantic 0.88 + char2 0.12（tfidf/freq 置 0）。
 
     说明：
-        长文档查重与短文本语义匹配的最优权重差异显著（实测：长文档场景纯统计方法最优，
-        短文本场景纯语义最优），固定单一权重无法兼顾。此处按文档粒度在两套已标定权重间
-        线性插值，使两类输入各取所长，同时保留三路融合的形式。
+        长文档查重与短文本语义匹配的最优支路构成不同（长文档以字面统计为主，
+        短文本以语义为主、并由字符 n-gram 补充字面视角），固定单一权重无法兼顾。
+        此处按文档粒度在两套已标定权重间线性插值；两支路集合不一致时按缺失补 0 处理。
     """
     lo, hi = ADAPTIVE_SWITCH
     if avg_len <= lo:
@@ -56,7 +115,33 @@ def pick_fusion_weights(avg_len):
     if avg_len >= hi:
         return dict(FUSION_WEIGHTS)
     t = (avg_len - lo) / (hi - lo)
-    return {k: SHORT_TEXT_WEIGHTS[k] * (1 - t) + FUSION_WEIGHTS[k] * t for k in FUSION_WEIGHTS}
+    keys = set(SHORT_TEXT_WEIGHTS) | set(FUSION_WEIGHTS)
+    return {k: SHORT_TEXT_WEIGHTS.get(k, 0.0) * (1 - t) + FUSION_WEIGHTS.get(k, 0.0) * t
+            for k in keys}
+
+
+def pick_regime_threshold(avg_len):
+    """按文档平均字数返回该档位应配套使用的高相似阈值；配置缺省时返回 None。
+
+    背景：阈值不是独立参数，它由融合权重的分数尺度决定。同一批 437 对数据，
+    换一套权重，最优阈值可从 0.810 漂到 0.945；若沿用旧阈值，域内 F1 会从 0.8406 掉到 0.199。
+    所以配置里把权重与阈值绑成一套 profile，本函数给出该套 profile 在当前文档粒度下的阈值。
+
+    返回：
+        float 或 None：高相似阈值（0~1）；配置文件未给阈值时返回 None，调用方沿用系统阈值。
+    """
+    tl = FUSION_THRESHOLDS.get("long_document")
+    ts = FUSION_THRESHOLDS.get("short_text")
+    if tl is None or ts is None:
+        return None
+    lo, hi = ADAPTIVE_SWITCH
+    if avg_len <= lo:
+        return float(ts)
+    if avg_len >= hi:
+        return float(tl)
+    t = (avg_len - lo) / (hi - lo)
+    return float(ts * (1 - t) + tl * t)
+
 
 # 配置完整性校验：权重须非负且和为 1，否则综合相似度会整体缩放，
 # 导致与等级阈值（82/72/58，见 common.SIM_THRESHOLD）不再同一量纲。此处失败快于运行期出现难以定位的偏差。
@@ -69,8 +154,8 @@ if abs(sum(FUSION_WEIGHTS.values()) - 1.0) > 1e-6:
 
 
 # ── 一、相似度比对（两两 / 全库） ──────────────────────────────────────────────
-#    用途：用途：核心查重入口——题干屏蔽、三路特征提取、自适应融合评分、按用户阈值判定等级并写入比对记录
-#    包含：包含：api_detect / batch_compare_all / batch_cmp
+#    用途：核心查重入口——题干屏蔽、三路特征提取、自适应融合评分、按用户阈值判定等级并写入比对记录
+#    包含：api_detect / batch_compare_all / batch_cmp
 @login_required
 def detect_similarity(request):
     """两两比对API：计算两份文档的综合相似度，记录结果，返回重复片段"""
@@ -133,19 +218,34 @@ def detect_similarity(request):
         # 按文档粒度选择权重：短文本走语义为主，长文档走统计为主
         avg_len = (len(clean1) + len(clean2)) / 2
         w = pick_fusion_weights(avg_len)
+
+        # 4. 字符 n-gram 相似度（第四路，仅短文本档启用，权重为 0 时不计算）
+        #    短文本场景下 TF-IDF/词频判别力接近随机（AUC 0.5536/0.5543），
+        #    字符 2-gram（AUC 0.7486）与其失效条件不同，构成互补。
+        sim_char = (calc_char_ngram_similarity(clean1, clean2, n=2)
+                    if w.get("char2", 0.0) > 0 else 0.0)
+
         sim_final = (w["semantic"] * sim_semantic
                      + w["tfidf"] * sim_tfidf
-                     + w["freq"] * sim_freq)
+                     + w["freq"] * sim_freq
+                     + w.get("char2", 0.0) * sim_char)
 
-        level, level_color = get_level_by_threshold(sim_final, request.user.id)
+        # 等级判定：阈值与当前档位配套（权重分档后阈值须同步，否则判定整体偏移）
+        level, level_color = get_level_by_threshold(
+            sim_final, request.user.id, regime_high=pick_regime_threshold(avg_len))
 
         # 公共词和重复片段
         # freq1/freq2 已在上面的词频分支中算好，此处直接复用，不重复构建 Counter
         common_words = list(set(words1) & set(words2)) if words1 and words2 else []
         if words1 and words2:
             common_words = sorted(common_words, key=lambda x: freq1[x] + freq2[x], reverse=True)[:10]
-        # 重复片段：行级掩码题库题目后求公共子串并清洗（题目不标黄、答案照常标黄）
-        repeat_segments = get_repeat_segments(doc1, doc2, exclude_qb, request.user.id)
+        # 重复片段：直接复用上面已屏蔽题干的 clean1/clean2，避免 get_repeat_segments
+        # 内部再次执行 mask_question_lines（实测重复屏蔽约占单次比对 5% 的耗时）。
+        # 传 exclude_qb=False 并以已屏蔽文本构造轻量文档对象，语义与原先完全一致。
+        repeat_segments = get_repeat_segments(
+            SimpleNamespace(raw_content=clean1) if exclude_qb else doc1,
+            SimpleNamespace(raw_content=clean2) if exclude_qb else doc2,
+            False if exclude_qb else exclude_qb, request.user.id)
 
         DetectRecord.objects.create(
             user=request.user,
@@ -153,9 +253,10 @@ def detect_similarity(request):
         )
         OperationLog.objects.create(user=request.user, action="两两比对", detail=f"{doc1.filename} vs {doc2.filename}, 相似度:{sim_final*100:.2f}%")
         # 关键业务留痕：便于按用户/文档回溯查重行为与耗时
-        logger.info("两两比对 用户=%s 文档=%s|%s 相似度=%.2f%% 等级=%s 权重=语义%.2f/TF-IDF%.2f/词频%.2f",
+        logger.info("两两比对 用户=%s 文档=%s|%s 相似度=%.2f%% 等级=%s 权重=语义%.2f/TF-IDF%.2f/词频%.2f/字符%.2f",
                     request.user.username, doc1.filename, doc2.filename,
-                    sim_final * 100, level, w["semantic"], w["tfidf"], w["freq"])
+                    sim_final * 100, level, w["semantic"], w["tfidf"], w["freq"],
+                    w.get("char2", 0.0))
 
         # 原文截断；返回原始raw_content（保留题目和格式，题目不在过滤后的repeat_segments里所以不标黄）
         max_len = 5000
@@ -175,6 +276,8 @@ def detect_similarity(request):
             "sim_semantic": round(sim_semantic, 4),
             "sim_freq": round(sim_freq, 4),
             "sim_tfidf": round(sim_tfidf, 4),
+            "sim_char2": round(sim_char, 4),
+            "weights_used": {k: round(v, 4) for k, v in w.items()},
             "semantic_available": semantic_available,
             "elapsed_ms": round(elapsed_ms, 1),
             "level": level,
@@ -220,24 +323,22 @@ def batch_compare_all(request):
         else:
             target_content = target.raw_content
 
-        feat_target = extract_feature(target_content)
-        words_target = filter_stopwords(seg_text(target_content))
-        freq_target = Counter(words_target) if words_target else Counter()
+        # 基准文档特征；全库其余文档走带缓存的特征提取，避免每次请求重算全库
+        feat_target, freq_target = doc_features(target_content)
+        words_target = list(freq_target.keys())
 
         result_list = []
         for doc in all_docs:
             # 语义相似度（如勾选排除题库，先从当前文档中移除题库内容）
             doc_content = mask_question_lines(doc.raw_content, request.user.id) if exclude_qb else doc.raw_content
-            feat_doc = extract_feature(doc_content)
+            feat_doc, freq_doc = doc_features(doc_content)
             if feat_target is not None and feat_doc is not None:
                 sim_semantic = calc_cosine_similarity(feat_target.tolist(), feat_doc.tolist())
             else:
                 sim_semantic = 0.0
 
-            # 词频相似度
-            words_doc = filter_stopwords(seg_text(doc_content))
-            if words_doc and words_target:
-                freq_doc = Counter(words_doc)
+            # 词频相似度（freq_doc 已随缓存返回，不再重复分词统计）
+            if freq_doc and freq_target:
                 all_words = set(freq_target.keys()) | set(freq_doc.keys())
                 vec_t = [freq_target.get(w, 0) for w in all_words]
                 vec_d = [freq_doc.get(w, 0) for w in all_words]
@@ -268,8 +369,8 @@ def batch_compare_all(request):
 
 
 # ── 二、比对记录查询 ──────────────────────────────────────────────────────
-#    用途：用途：查重记录的分页列表与详情查看（含原文与重复片段）
-#    包含：包含：get_records / record_detail
+#    用途：查重记录的分页列表与详情查看（含原文与重复片段）
+#    包含：get_records / record_detail
 @login_required
 def get_records(request):
     """获取比对记录列表API：支持分页、排序、等级筛选"""
@@ -332,8 +433,8 @@ def get_record_detail(request):
 
 
 # ── 三、记录删除与导出 ─────────────────────────────────────────────────────
-#    用途：用途：比对记录删除与 CSV / PDF / Word 三种报告导出
-#    包含：包含：delete_record / export / export_pdf / export_word
+#    用途：比对记录删除与 CSV / PDF / Word 三种报告导出
+#    包含：delete_record / export / export_pdf / export_word
 @login_required
 def delete_record(request):
     """删除单条比对记录API"""
@@ -380,8 +481,8 @@ def export_records(request):
 
 
 # ── 四、查重统计图表 ──────────────────────────────────────────────────────
-#    用途：用途：首页统计卡片与近 7 天查重次数趋势图数据
-#    包含：包含：stats / trend
+#    用途：首页统计卡片与近 7 天查重次数趋势图数据
+#    包含：stats / trend
 @login_required
 def get_similarity_trend(request):
     """近7天比对次数趋势"""
@@ -440,8 +541,8 @@ def get_stats(request):
 
 
 # ── 五、备注 / 收藏 / 历史 ────────────────────────────────────────────────
-#    用途：用途：记录备注保存、收藏切换、同一文档对的历史相似度趋势
-#    包含：包含：save_remark / toggle_favorite / record_history
+#    用途：记录备注保存、收藏切换、同一文档对的历史相似度趋势
+#    包含：save_remark / toggle_favorite / record_history
 @login_required
 def save_remark(request):
     """保存比对记录备注"""
@@ -493,8 +594,8 @@ def toggle_favorite(request):
 
 
 # ── 六、批量删除记录 ──────────────────────────────────────────────────────
-#    用途：用途：按 ID 列表批量删除选中的比对记录
-#    包含：包含：batch_delete_records
+#    用途：按 ID 列表批量删除选中的比对记录
+#    包含：batch_delete_records
 @login_required
 def batch_delete_records(request):
     """批量删除比对记录API"""

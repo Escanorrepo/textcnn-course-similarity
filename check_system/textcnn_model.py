@@ -18,8 +18,8 @@ import torch.nn as nn
 
 
 # ── TextCNN 网络结构 ────────────────────────────────────────────────────────
-#    用途：用途：嵌入层 + 多尺寸卷积核(2/3/4) + 全局最大池化 + Dropout，输出 192 维句向量
-#    包含：包含：class TextCNN(nn.Module)
+#    用途：嵌入层 + 多尺寸卷积核(2/3/4) + 全局最大池化 + Dropout，输出 192 维句向量
+#    包含：class TextCNN(nn.Module)
 class TextCNN(nn.Module):
     """
     TextCNN文本卷积神经网络模型。

@@ -13,8 +13,8 @@ from .common import *  # noqa: F401,F403 公共层统一提供依赖
 
 
 # ── 一、账号安全（修改密码 / 密保） ─────────────────────────────────────────────
-#    用途：用途：登录用户修改密码与密保问答
-#    包含：包含：change_password / update_security
+#    用途：登录用户修改密码与密保问答
+#    包含：change_password / update_security
 @login_required
 def change_password(request):
     """修改密码"""
@@ -38,8 +38,8 @@ def change_password(request):
 
 
 # ── 二、个人资料与个人统计 ───────────────────────────────────────────────────
-#    用途：用途：更新个人资料（昵称等）与个人查重统计
-#    包含：包含：update_profile / personal_stats
+#    用途：更新个人资料（昵称等）与个人查重统计
+#    包含：update_profile / personal_stats
 @login_required
 def update_profile(request):
     """更新个人资料"""

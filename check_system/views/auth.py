@@ -14,8 +14,8 @@ from django.conf import settings
 
 
 # ── 一、登录与登出 ───────────────────────────────────────────────────────
-#    用途：用途：会话登录（连续失败 3 次给出提示）与登出；登录写登录日志
-#    包含：包含：login_view / logout_view
+#    用途：会话登录（连续失败 3 次给出提示）与登出；登录写登录日志
+#    包含：login_view / logout_view
 def login_view(request):
     """用户登录：验证用户名密码、记录登录日志；会话关闭浏览器即失效，每次重新打开先回登录页"""
     if request.method == "POST":
@@ -59,8 +59,8 @@ def logout_view(request):
 
 
 # ── 二、注册与找回密码 ─────────────────────────────────────────────────────
-#    用途：用途：注册新账号（用户名/密码/密保问答）；两步式密保找回——先验密保答案再重置密码
-#    包含：包含：register_view / forgot_password_view
+#    用途：注册新账号（用户名/密码/密保问答）；两步式密保找回——先验密保答案再重置密码
+#    包含：register_view / forgot_password_view
 def register_view(request):
     """用户注册"""
     if not getattr(settings, "ALLOW_PUBLIC_REGISTRATION", True):

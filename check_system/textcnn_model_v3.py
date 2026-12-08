@@ -29,8 +29,8 @@ import torch.nn as nn
 
 
 # ── TextCNNv3 网络结构 ────────────────────────────────────────────────────────
-#    用途：用途：v3.1 架构（词表规模 30000、语义全切分开关），与 textcnn_model.py 结构对齐以兼容线上加载
-#    包含：包含：class TextCNNv3(nn.Module)
+#    用途：v3.1 架构（词表规模 30000、语义全切分开关），与 textcnn_model.py 结构对齐以兼容线上加载
+#    包含：class TextCNNv3(nn.Module)
 class TextCNNv3(nn.Module):
     """
     TextCNN 改进版：

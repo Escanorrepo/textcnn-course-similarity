@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
+r"""
 模块：user_files.py
 功能：账号删除时联动清理其磁盘附属文件（根治孤儿文件问题）
 
@@ -9,7 +9,8 @@
 在数据库记录被删之前清理文件。
 
 清理范围（严格按用户 ID 拼精确路径，绝不使用通配符）：
-  config/threshold_<id>.json 与 .bak、config/question_bank_<id>.json、
+  config/threshold/threshold_<id>.json 与 .bak、
+  config/question_bank/question_bank_<id>.json、
   media/question_bank/user_<id>/ 题库目录、该用户文档的 filepath 物理文件。
 删除前先整体备份到 D:\workbuddybak\账号清理\<用户名>\，失败只告警不中断删除。
 """
@@ -27,8 +28,8 @@ logger = logging.getLogger(__name__)
 
 
 # ── 清理函数 ────────────────────────────────────────────────────────
-#    用途：用途：删除账号前把其文档原件、阈值 JSON、题库 JSON、题库目录整体备份到 workbuddybak 后按精确文件名删除
-#    包含：包含：cleanup_user_files(user_id, username)
+#    用途：删除账号前把其文档原件、阈值 JSON、题库 JSON、题库目录整体备份到 workbuddybak 后按精确文件名删除
+#    包含：cleanup_user_files(user_id, username)
 def cleanup_user_files(user_id, username):
     """删除账号前备份并清理其磁盘附属文件，返回已清理项数量。"""
     # 备份根目录：Windows 保持 D:\ 原行为；Linux 走项目同级 backup，可用环境变量覆盖
@@ -83,8 +84,8 @@ def cleanup_user_files(user_id, username):
 
 
 # ── 信号注册 ────────────────────────────────────────────────────────
-#    用途：用途：注册 pre_delete(User) 信号，使任何路径删除账号都自动触发文件清理
-#    包含：包含：register_user_cleanup_signal
+#    用途：注册 pre_delete(User) 信号，使任何路径删除账号都自动触发文件清理
+#    包含：register_user_cleanup_signal
 def register_user_cleanup_signal():
     """注册 pre_delete(User) 信号：任何路径删除账号都会清理其磁盘文件。"""
     from django.db.models.signals import pre_delete

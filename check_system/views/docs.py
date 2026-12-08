@@ -19,8 +19,8 @@ logger = logging.getLogger(__name__)
 
 
 # ── 一、文档上传 ────────────────────────────────────────────────────────
-#    用途：用途：接收 doc/docx/pdf/txt 上传（限 50MB），解析纯文本入库，同名文件自动升版本，解析失败回滚物理文件
-#    包含：包含：upload_file
+#    用途：接收 doc/docx/pdf/txt 上传（限 50MB），解析纯文本入库，同名文件自动升版本，解析失败回滚物理文件
+#    包含：upload_file
 @login_required
 def upload_file(request):
     """上传文档API：支持docx/pdf/txt，解析文本后保存到数据库"""
@@ -115,8 +115,8 @@ def upload_file(request):
 
 
 # ── 二、文档列表与预览 ─────────────────────────────────────────────────────
-#    用途：用途：按文件夹聚合视图返回文档列表；预览返回原始文本（超 5 万字截断并标记）
-#    包含：包含：get_docs / preview_doc
+#    用途：按文件夹聚合视图返回文档列表；预览返回原始文本（超 5 万字截断并标记）
+#    包含：get_docs / preview_doc
 @login_required
 def get_docs(request):
     """获取文档列表API：支持文件夹筛选、关键词搜索、排序"""
@@ -184,8 +184,8 @@ def preview_doc(request):
 
 
 # ── 三、文档删除 / 重命名 / 批量删除 ───────────────────────────────────────────
-#    用途：用途：文档删除（同步删除物理文件）、重命名（自动补扩展名）、批量删除
-#    包含：包含：delete_doc / rename_doc / batch_delete_docs
+#    用途：文档删除（同步删除物理文件）、重命名（自动补扩展名）、批量删除
+#    包含：delete_doc / rename_doc / batch_delete_docs
 @login_required
 def delete_doc(request):
     """删除文档API：删除数据库记录，并同时删除服务器上的物理文件"""
@@ -262,8 +262,8 @@ def batch_delete_docs(request):
 
 
 # ── 四、文档标签 / 排序 / 内容编辑 ────────────────────────────────────────────
-#    用途：用途：文档标签设置、拖拽排序持久化、在线编辑内容保存
-#    包含：包含：set_doc_tag / update_doc_order / update_doc_content
+#    用途：文档标签设置、拖拽排序持久化、在线编辑内容保存
+#    包含：set_doc_tag / update_doc_order / update_doc_content
 @login_required
 def set_doc_tag(request):
     """设置文档标签"""

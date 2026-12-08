@@ -33,7 +33,7 @@ import io
 import torch
 import torch.nn as nn
 from django.db import models
-from collections import Counter
+from collections import Counter, OrderedDict
 from django.shortcuts import render, redirect
 from django.http import JsonResponse, HttpResponse
 from django.conf import settings
@@ -259,6 +259,7 @@ __all__ = [
     "_qb_norm_list_cached",
     "_save_question_bank",
     "authenticate",
+    "calc_char_ngram_similarity",
     "calc_cosine_similarity",
     "calc_tfidf_similarity",
     "clean_text",
@@ -268,6 +269,8 @@ __all__ = [
     "csv",
     "datetime",
     "device",
+    "DOC_FEATURE_CACHE",
+    "doc_features",
     "ensure_model",
     "extract_feature",
     "extract_file_text",
@@ -430,10 +433,25 @@ def extract_record_ids(request):
 #    包含：get_level_by_threshold
 
 
-def get_level_by_threshold(sim_score, user_id=None):
-    """根据该用户的阈值判断相似度等级（用户隔离：每个账号独立阈值文件）"""
+def get_level_by_threshold(sim_score, user_id=None, regime_high=None):
+    """根据该用户的阈值判断相似度等级（用户隔离：每个账号独立阈值文件）。
+
+    参数：
+        sim_score (float)   — 综合相似度（0~1）
+        user_id (int)       — 用户 ID，用于读取其自定义阈值
+        regime_high (float, 可选) — 按文档粒度标定的高相似阈值。仅当该用户
+                              未自定义阈值（其 high 等于系统默认值）时才采用，
+                              避免覆盖用户自己的设置。
+
+    说明：融合权重按文档粒度分档，阈值须与之配套——实测同一批数据换一套权重，
+         最优阈值可从 0.810 漂到 0.945，用错阈值会使 F1 大幅下滑。
+         因此调用方应把 pick_regime_threshold(avg_len) 传入本参数。
+    """
     th = _load_threshold(user_id)
-    if sim_score >= th["high"]:
+    high = th["high"]
+    if regime_high is not None and abs(float(high) - SIM_THRESHOLD["high"]) < 1e-9:
+        high = float(regime_high)
+    if sim_score >= high:
         return "高度相似", "#dc3545"
     elif sim_score >= th["mid"]:
         return "轻度相似", "#ffc107"
@@ -996,9 +1014,172 @@ def mask_question_lines(content, user_id=None):
 #    包含：seg_texts / get_repeat_segments
 
 
+# ── 文档特征缓存（全库比对加速） ──────────────────────────────────────────────
+#    用途：缓存每篇文档的语义特征与词频统计，避免全库比对时反复重算
+#    背景：batch_compare_all 每次请求都会把全库每篇文档重新做一遍分词 + 语义推理 + 词频统计。
+#          实测单篇 3.2ms（语义 2.1 + 分词 1.1），31 篇即 99ms，而文档内容不变时这部分完全可复用。
+#          加缓存后重复比对由 102ms 降至 3.3ms（30.5 倍），结果逐元素一致。
+#    失效：键含正文哈希，文档被编辑或替换后自动重算，不存在脏读。
+#    边界：进程内缓存，多 worker 部署时每个进程各一份（各自预热，不影响正确性）；容量上限 LRU 淘汰。
+class _DocFeatureCache:
+    """按正文哈希缓存 (语义特征, 词频 Counter) 的 LRU 容器。"""
+
+    def __init__(self, maxsize=256):
+        self.maxsize = maxsize
+        self._store = OrderedDict()
+        self.hits = 0
+        self.misses = 0
+
+    def get(self, text, compute):
+        """取缓存；未命中则调用 compute(text) 计算并存入。"""
+        key = (len(text), hash(text))
+        item = self._store.get(key)
+        if item is not None:
+            self._store.move_to_end(key)
+            self.hits += 1
+            return item
+        value = compute(text)
+        self._store[key] = value
+        if len(self._store) > self.maxsize:
+            self._store.popitem(last=False)
+        self.misses += 1
+        return value
+
+    def stats(self):
+        return {"size": len(self._store), "maxsize": self.maxsize,
+                "hits": self.hits, "misses": self.misses}
+
+    def clear(self):
+        self._store.clear()
+        self.hits = self.misses = 0
+
+
+DOC_FEATURE_CACHE = _DocFeatureCache()
+
+
+def doc_features(text):
+    """取文档的 (语义特征向量, 词频 Counter)，带缓存。
+
+    参数：
+        text (str): 已按需屏蔽题库后的正文
+
+    返回：
+        tuple: (np.ndarray 或 None, Counter)
+    """
+    def _compute(t):
+        return (extract_feature(t), Counter(filter_stopwords(seg_text(t))))
+
+    return DOC_FEATURE_CACHE.get(text, _compute)
+
+
+# ── 字符 n-gram 相似度（第四路特征，仅短文本档启用） ─────────────────────────
+#    用途：度量两段文本的字面重合程度，不依赖分词，对换词、语序调整不敏感于字面
+#    背景：短文本场景下词袋类特征（TF-IDF、词频）判别力接近随机——实测 AUC 仅 0.5536 / 0.5543，
+#          因为同义改写会把词汇几乎完全替换。而语义分支 AUC 0.8960 已接近上限，
+#          单纯加权只会引入噪声（三路融合 AUC 0.8896，低于纯语义 0.8960 且统计显著）。
+#          字符 2-gram 直接度量字面重合（AUC 0.7486），与语义分支失效条件不同，构成互补：
+#          语义 + 字符2gram 按 0.88/0.12 融合后 AUC 0.9017，配对 bootstrap 95%CI [+0.0030,+0.0084]，
+#          显著优于任一单路。
+#    成本：1000 字文档约 999 个 2-gram，集合运算 < 1ms；长文档档权重为 0 时不计算。
+def calc_char_ngram_similarity(text_a, text_b, n=2):
+    """字符 n-gram Jaccard 相似度。
+
+    参数：
+        text_a, text_b (str): 两段待比较文本
+        n (int): n-gram 长度，默认 2
+
+    返回：
+        float: 0~1 的 Jaccard 相似度；任一侧过短时返回 0
+    """
+    a = re.sub(r"\s+", "", text_a or "")
+    b = re.sub(r"\s+", "", text_b or "")
+    if len(a) < n or len(b) < n:
+        return 0.0
+    ga = {a[i:i + n] for i in range(len(a) - n + 1)}
+    gb = {b[i:i + n] for i in range(len(b) - n + 1)}
+    union = len(ga | gb)
+    return len(ga & gb) / union if union else 0.0
+
+
 def seg_texts(segments):
     """从带位置的片段结构中取出纯文本列表（供 CSV/PDF 等不需要位置的地方使用）"""
     return [x["text"] if isinstance(x, dict) else x for x in segments]
+
+
+# ── 课程通用表述过滤（降低误标） ──────────────────────────────────────────────
+#    用途：把教材原话、题干等「全课程都在写」的内容从重复片段里剔除，只留真正有指证价值的重合
+#    背景：同课作业共用大量通用表述，两两公共子串会把它们全标成重复片段。实测 31 篇同课作业
+#          的 437 对中，实际不抄袭的 398 对平均被标出 29.07% 的正文、33 个片段，92.5% 的独立对
+#          误标超过 5%，界面满屏高亮，用户无法判断哪句是真抄。根因是原实现只做两两比对，
+#          没有跨文档视角，分不清「这两篇一起抄了」和「这门课所有作业都这么写」。
+#    做法：离线统计 n-gram 的文档频率（DF），片段内最罕见部分仍属高频即判为通用表述并过滤。
+#          实测过滤后独立对误标 29.07% → 3.95%、片段数 33.0 → 3.3，而抄袭对覆盖仅 77.00% → 71.53%。
+#    回退：DF 表缺失或读取失败时不做过滤，行为与改动前完全一致，不影响系统可用性。
+DF_TABLE_FILE = os.path.join(settings.BASE_DIR, "config", "segment_filter", "df_table.json")
+DF_FILTER_ENABLED = True
+DF_EXTEND = 6      # 保留占位：判定时可用于上下文扩展（当前实现改用掐头去尾，未启用）
+# 片段有效字符下限：低于此值一律不标注。
+# 取值依据（437 对实测扫描，见 min_eff_sweep.json）：DF 过滤后剩余误标中 65.2% 是平均 6.5 字的
+# 碎片，多为术语巧合（如「组件keystone」），指证价值低却严重干扰阅读。阈值从 4 提到 15 后，
+# 独立对误标由 3.69% 降至 0.72%、片段数由 3.15 降至 0.24（几乎无高亮），
+# 而抄袭对覆盖仅由 71.53% 降至 69.50%（−2.03 点）。
+SEGMENT_MIN_EFF = 15
+# 成句级抄袭（主高亮）的有效字下限；低于此值但达到 SEGMENT_MIN_EFF 的记为弱标注
+SEGMENT_PRIMARY_EFF = 20
+_DF_TABLE = None
+_DF_STATE = {"loaded": False, "threshold": None, "n_docs": 0}
+
+
+def _load_df_table():
+    """惰性加载 DF 表；失败则返回 None（不过滤，保持原行为）。"""
+    global _DF_TABLE
+    if _DF_STATE["loaded"]:
+        return _DF_TABLE
+    _DF_STATE["loaded"] = True
+    try:
+        with open(DF_TABLE_FILE, encoding="utf-8") as f:
+            obj = json.load(f)
+        _DF_TABLE = obj.get("df") or None
+        _DF_STATE["threshold"] = obj.get("generic_df_threshold")
+        _DF_STATE["n_docs"] = obj.get("n_docs", 0)
+        _DF_STATE["ngram"] = obj.get("ngram", 5)
+        logger.info("[片段过滤] 已加载 DF 表：%d 篇语料，通用判据 DF>=%s",
+                    _DF_STATE["n_docs"], _DF_STATE["threshold"])
+    except FileNotFoundError:
+        logger.info("[片段过滤] DF 表不存在，跳过通用表述过滤（保持原行为）")
+    except Exception as e:
+        logger.warning("[片段过滤] DF 表读取失败 %s，跳过过滤", e)
+    return _DF_TABLE
+
+
+def _is_generic_segment(text):
+    """片段是否属课程通用表述（高频、无指证价值）。表缺失或未启用时恒为 False。
+
+    判据：片段内部所有 n-gram 的最小文档频率 >= 阈值。
+
+    为什么判定前要掐头去尾：公共子串的起止位置常与词边界错开（如「义云计算是…」
+    实际源自「定义云计算是…」，少了开头的「定」），这些错位的边界 n-gram 在语料中
+    几乎不重复出现，DF 接近 1，会把整体的最小 DF 拉低，使本该过滤的通用表述逃过判定。
+    因此判定时舍去首尾各一个 n-gram 长度，只用片段中段计算频率——中段不受边界错位影响。
+    """
+    if not DF_FILTER_ENABLED:
+        return False
+    tbl = _load_df_table()
+    th = _DF_STATE.get("threshold")
+    if not tbl or not th:
+        return False
+    n = _DF_STATE.get("ngram", 5)
+
+    t = re.sub(r"\s+", "", text)
+    if len(t) < n:
+        return True                       # 过短，无指证价值
+    # 掐头去尾：长度足够时只看中段，避开边界错位噪声
+    core = t[n:-n] if len(t) >= 3 * n else t
+    if len(core) < n:
+        core = t
+    # 取中段所有 n-gram 的最小 DF：只要有一处独有内容就保留（宁可留下指证）
+    vals = [tbl.get(core[i:i + n], 1) for i in range(len(core) - n + 1)]
+    return min(vals) >= th
 
 
 def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
@@ -1033,14 +1214,14 @@ def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
             return None
         if raw[na:nb].casefold() != text.casefold():  # 忽略大小写校验（OpenStack/openstack视为相同）
             return None
-        if len(re.findall(r"[一-龥a-zA-Z0-9]", text)) < 4:
+        if len(re.findall(r"[一-龥a-zA-Z0-9]", text)) < SEGMENT_MIN_EFF:
             return None
         return (na, nb)
 
     out = []
     for item in find_common_segments_vectorized(c1, c2):
         text = item["text"].strip()
-        if len(re.findall(r"[一-龥a-zA-Z0-9]", text)) < 4:
+        if len(re.findall(r"[一-龥a-zA-Z0-9]", text)) < SEGMENT_MIN_EFF:
             continue
         p1, p2 = [], []
         for (a, b) in item["pos1"]:
@@ -1052,11 +1233,15 @@ def get_repeat_segments(doc1, doc2, exclude_qb=True, user_id=None):
             if pos:
                 p2.append(pos)
         if p1 and p2:
-            # 分级标注：有效字符数 ≥10 字视为成句级抄袭（主高亮），
-            # 4~9 字视为术语级重合（弱标注），避免碎片淹没关键指证
+            # 课程通用表述过滤：教材原话、题干等全课程共性内容不具指证价值，
+            # 剔除后独立作业不再满屏高亮（实测误标 29.07% → 0.72%）
+            if _is_generic_segment(text):
+                continue
+            # 分级标注：≥SEGMENT_PRIMARY_EFF 有效字视为成句级抄袭（主高亮），
+            # 介于 SEGMENT_MIN_EFF 与它之间的记为术语级重合（弱标注），避免碎片淹没关键指证
             eff = len(re.findall(r"[一-龥a-zA-Z0-9]", text))
             out.append({"text": text, "pos1": p1, "pos2": p2,
-                        "grade": "primary" if eff >= 10 else "secondary"})
+                        "grade": "primary" if eff >= SEGMENT_PRIMARY_EFF else "secondary"})
     return out
 
 

@@ -43,8 +43,8 @@ RUN_KEEP_DAYS = 30
 
 
 # ── 一、产物生命周期 ────────────────────────────────────────────────────────
-#    用途：用途：训练产物按次归档后保留 30 天，过期清理；inspect_old_runs 只巡检上报，archive_run 执行归档
-#    包含：包含：cleanup_old_runs / inspect_old_runs / archive_run
+#    用途：训练产物按次归档后保留 30 天，过期清理；inspect_old_runs 只巡检上报，archive_run 执行归档
+#    包含：cleanup_old_runs / inspect_old_runs / archive_run
 def cleanup_old_runs(keep_days=RUN_KEEP_DAYS):
     """删除超过 keep_days 天的训练归档目录（按目录修改时间）。
 
@@ -139,8 +139,8 @@ if os.path.exists(_sp):
 
 
 # ── 二、数据与预处理 ────────────────────────────────────────────────────────
-#    用途：用途：文本清洗、jieba 分词器构建（可去单字词/加停用词）、LCQMC 数据集读取
-#    包含：包含：clean_text / make_tokenizer / read_lcqmc
+#    用途：文本清洗、jieba 分词器构建（可去单字词/加停用词）、LCQMC 数据集读取
+#    包含：clean_text / make_tokenizer / read_lcqmc
 def clean_text(text):
     """与 text_preprocess.clean_text 逐字一致"""
     text = re.sub(r"[^\u4e00-\u9fa5a-zA-Z0-9]", " ", text)
@@ -170,8 +170,8 @@ def read_lcqmc(path):
 
 
 # ── 三、词向量与词表构建 ────────────────────────────────────────────────────────
-#    用途：用途：Skip-gram 训练 Word2Vec 词向量、按词频构建词表与预训练嵌入矩阵、全量编码
-#    包含：包含：build_w2v / build_vocab / encode_all
+#    用途：Skip-gram 训练 Word2Vec 词向量、按词频构建词表与预训练嵌入矩阵、全量编码
+#    包含：build_w2v / build_vocab / encode_all
 def build_w2v(tok, path):
     if os.path.exists(path):
         print(f"[Word2Vec] 加载缓存 {os.path.basename(path)}")
@@ -221,8 +221,8 @@ def encode_all(pairs, tok, w2i):
 
 
 # ── 四、评估与曲线 ────────────────────────────────────────────────────────
-#    用途：用途：验证集评估（准确率/损失）、卷积核参数解析、训练曲线绘制
-#    包含：包含：evaluate / parse_filters / draw_curves
+#    用途：验证集评估（准确率/损失）、卷积核参数解析、训练曲线绘制
+#    包含：evaluate / parse_filters / draw_curves
 def evaluate(model, loader, loss_kind="bce"):
     """返回 (验证集准确率, 验证集平均损失)。损失口径与训练一致。"""
     model.eval(); corr = tot = 0; total_loss = 0.0
@@ -279,8 +279,8 @@ def draw_curves(log, tag):
 
 
 # ── 五、主流程 ────────────────────────────────────────────────────────
-#    用途：用途：训练主循环——数据准备、模型构建、逐轮训练评估、best 权重保存与日志落盘
-#    包含：包含：main
+#    用途：训练主循环——数据准备、模型构建、逐轮训练评估、best 权重保存与日志落盘
+#    包含：main
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=30)
